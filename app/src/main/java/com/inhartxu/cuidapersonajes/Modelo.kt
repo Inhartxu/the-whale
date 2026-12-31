@@ -1,0 +1,286 @@
+package com.inhartxu.cuidapersonajes
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.max
+
+enum class Especie(val nombre: String) {
+    POLLITO("Pollito"),
+    DRAGON("Dragoncito"),
+    BALLENA("Ballenita")
+}
+
+enum class Animo { NORMAL, FELIZ, TRISTE, ENFERMO, DORMIDO, MUERTO }
+
+val ETAPAS = listOf("Huevo", "Bebé", "Joven", "Adulto")
+// Minutos de vida para pasar a bebé, joven y adulto (ajústalos para probar más rápido o más lento)
+private val MINUTOS_ETAPA = listOf(2.0, 10.0, 25.0)
+const val MAX_PERSONAJES = 3
+private const val CLAVE_GUARDADO = "estado"
+
+private fun cl(v: Double) = v.coerceIn(0.0, 100.0)
+
+class Pet(
+    val id: Long,
+    val especie: Especie,
+    nombre: String,
+    edad: Double = 0.0,
+    saciedad: Double = 80.0,
+    felicidad: Double = 80.0,
+    energia: Double = 100.0,
+    limpieza: Double = 100.0,
+    salud: Double = 100.0,
+    dormido: Boolean = false,
+    muerto: Boolean = false
+) {
+    var nombre by mutableStateOf(nombre)
+    var edadMin by mutableDoubleStateOf(edad)
+    var saciedad by mutableDoubleStateOf(saciedad)
+    var felicidad by mutableDoubleStateOf(felicidad)
+    var energia by mutableDoubleStateOf(energia)
+    var limpieza by mutableDoubleStateOf(limpieza)
+    var salud by mutableDoubleStateOf(salud)
+    var dormido by mutableStateOf(dormido)
+    var muerto by mutableStateOf(muerto)
+
+    fun etapa(): Int = when {
+        edadMin >= MINUTOS_ETAPA[2] -> 3
+        edadMin >= MINUTOS_ETAPA[1] -> 2
+        edadMin >= MINUTOS_ETAPA[0] -> 1
+        else -> 0
+    }
+
+    fun animo(): Animo = when {
+        muerto -> Animo.MUERTO
+        dormido -> Animo.DORMIDO
+        salud < 40 -> Animo.ENFERMO
+        felicidad < 25 -> Animo.TRISTE
+        felicidad > 60 -> Animo.FELIZ
+        else -> Animo.NORMAL
+    }
+
+    // Simula el paso del tiempo (en minutos) para este personaje
+    fun avanzar(min: Double) {
+        if (muerto) return
+        edadMin += min
+        if (dormido) {
+            energia = cl(energia + 4 * min)
+            saciedad = cl(saciedad - 0.5 * min)
+            felicidad = cl(felicidad - 0.3 * min)
+            limpieza = cl(limpieza - 0.3 * min)
+        } else {
+            saciedad = cl(saciedad - 1.2 * min)
+            felicidad = cl(felicidad - 0.8 * min)
+            energia = cl(energia - 0.6 * min)
+            limpieza = cl(limpieza - 0.7 * min)
+        }
+        val descuidado = saciedad < 20 || limpieza < 20 || energia < 10
+        if (descuidado) {
+            salud = cl(salud - 1.5 * min)
+        } else if (saciedad > 50 && limpieza > 50 && energia > 30) {
+            salud = cl(salud + 0.3 * min)
+        }
+        if (salud <= 0.0) {
+            salud = 0.0
+            muerto = true
+            dormido = false
+        }
+        if (dormido && energia >= 100.0) dormido = false
+    }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("especie", especie.name)
+        .put("nombre", nombre)
+        .put("edad", edadMin)
+        .put("saciedad", saciedad)
+        .put("felicidad", felicidad)
+        .put("energia", energia)
+        .put("limpieza", limpieza)
+        .put("salud", salud)
+        .put("dormido", dormido)
+        .put("muerto", muerto)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Pet(
+            id = o.getLong("id"),
+            especie = Especie.valueOf(o.getString("especie")),
+            nombre = o.getString("nombre"),
+            edad = o.getDouble("edad"),
+            saciedad = o.getDouble("saciedad"),
+            felicidad = o.getDouble("felicidad"),
+            energia = o.getDouble("energia"),
+            limpieza = o.getDouble("limpieza"),
+            salud = o.getDouble("salud"),
+            dormido = o.getBoolean("dormido"),
+            muerto = o.getBoolean("muerto")
+        )
+    }
+}
+
+class Juego(private val prefs: SharedPreferences?) {
+    val pets = mutableStateListOf<Pet>()
+    var activo by mutableIntStateOf(0)
+    var aviso by mutableStateOf("")
+
+    private var avisoHasta = 0L
+    private var ultimo = System.currentTimeMillis()
+    private var contador = 0
+
+    val actual: Pet?
+        get() = pets.getOrNull(activo)
+
+    init {
+        cargar()
+    }
+
+    private fun cargar() {
+        val s = prefs?.getString(CLAVE_GUARDADO, null) ?: return
+        try {
+            val obj = JSONObject(s)
+            val arr = obj.getJSONArray("pets")
+            for (i in 0 until arr.length()) pets.add(Pet.fromJson(arr.getJSONObject(i)))
+            activo = obj.optInt("activo", 0).coerceIn(0, max(0, pets.lastIndex))
+            ultimo = obj.optLong("ultimo", ultimo)
+        } catch (e: Exception) {
+            pets.clear()
+        }
+    }
+
+    fun guardar() {
+        val arr = JSONArray()
+        pets.forEach { arr.put(it.toJson()) }
+        val obj = JSONObject()
+            .put("pets", arr)
+            .put("activo", activo)
+            .put("ultimo", ultimo)
+        prefs?.edit()?.putString(CLAVE_GUARDADO, obj.toString())?.apply()
+    }
+
+    // Llamado cada segundo: avanza el tiempo también mientras la app estaba cerrada (máximo 8 h)
+    fun tick(ahora: Long) {
+        var min = (ahora - ultimo) / 60000.0
+        ultimo = ahora
+        if (min <= 0.0) return
+        min = min.coerceAtMost(480.0)
+        pets.forEach { it.avanzar(min) }
+        contador++
+        if (contador % 10 == 0) guardar()
+    }
+
+    fun avisar(texto: String) {
+        aviso = texto
+        avisoHasta = System.currentTimeMillis() + 4000
+    }
+
+    fun textoEstado(p: Pet): String {
+        if (System.currentTimeMillis() < avisoHasta && aviso.isNotEmpty()) return aviso
+        return when {
+            p.muerto -> "${p.nombre} se ha ido. Puedes quitarlo y adoptar otro."
+            p.dormido -> "Zzz..."
+            p.salud < 40 -> "${p.nombre} está malito. Dale medicina."
+            p.saciedad < 30 -> "${p.nombre} tiene hambre."
+            p.limpieza < 30 -> "${p.nombre} necesita un baño."
+            p.energia < 20 -> "${p.nombre} está cansado."
+            p.felicidad < 30 -> "${p.nombre} está triste. Juega con él."
+            else -> "${p.nombre} está contento."
+        }
+    }
+
+    private fun accion(fn: (Pet) -> Unit) {
+        val p = actual ?: return
+        if (p.muerto) return
+        fn(p)
+        guardar()
+    }
+
+    fun comer() = accion { p ->
+        when {
+            p.dormido -> avisar("${p.nombre} está durmiendo, shh...")
+            p.saciedad >= 95 -> avisar("${p.nombre} ya está lleno.")
+            else -> {
+                p.saciedad = cl(p.saciedad + 30)
+                p.limpieza = cl(p.limpieza - 5)
+                avisar("¡Qué rico! 🍎")
+            }
+        }
+    }
+
+    fun jugar() = accion { p ->
+        when {
+            p.dormido -> avisar("Está durmiendo. Despiértalo primero.")
+            p.energia < 15 -> avisar("Está muy cansado. Mejor que duerma.")
+            else -> {
+                p.felicidad = cl(p.felicidad + 25)
+                p.energia = cl(p.energia - 12)
+                p.saciedad = cl(p.saciedad - 5)
+                avisar("¡Qué divertido! 🎾")
+            }
+        }
+    }
+
+    fun dormirODespertar() = accion { p ->
+        when {
+            p.dormido -> {
+                p.dormido = false
+                avisar("${p.nombre} se despierta.")
+            }
+            p.energia >= 95 -> avisar("No tiene sueño ahora.")
+            else -> {
+                p.dormido = true
+                avisar("Buenas noches... 😴")
+            }
+        }
+    }
+
+    fun limpiar() = accion { p ->
+        if (p.dormido) {
+            avisar("Mejor bañarlo cuando despierte.")
+        } else {
+            p.limpieza = 100.0
+            p.felicidad = cl(p.felicidad + 5)
+            avisar("¡Qué limpio y brillante! 🧼")
+        }
+    }
+
+    fun medicina() = accion { p ->
+        if (p.salud >= 100) {
+            avisar("${p.nombre} está sano.")
+        } else {
+            p.salud = cl(p.salud + 35)
+            p.felicidad = cl(p.felicidad - 5)
+            avisar("Puaj, pero ya se siente mejor. 💊")
+        }
+    }
+
+    fun mimar() = accion { p ->
+        p.felicidad = cl(p.felicidad + 15)
+        avisar(if (p.dormido) "Le acaricias sin despertarlo 💗" else "¡Le encanta! 💗")
+    }
+
+    fun adoptar(especie: Especie, nombre: String) {
+        if (pets.size >= MAX_PERSONAJES) {
+            avisar("Ya tienes $MAX_PERSONAJES personajes. Quita uno para adoptar otro.")
+            return
+        }
+        val limpio = nombre.trim().ifEmpty { especie.nombre }.take(12)
+        pets.add(Pet(System.currentTimeMillis(), especie, limpio))
+        activo = pets.lastIndex
+        avisar("¡Bienvenido, $limpio!")
+        guardar()
+    }
+
+    fun quitar() {
+        if (pets.isEmpty()) return
+        pets.removeAt(activo)
+        activo = activo.coerceIn(0, max(0, pets.lastIndex))
+        guardar()
+    }
+}
