@@ -78,7 +78,7 @@ private fun DrawScope.elipse(cx: Float, cy: Float, rx: Float, ry: Float, color: 
 // Cuerpo con degradado y contorno
 private fun DrawScope.cuerpo(cx: Float, cy: Float, rx: Float, ry: Float, p: Paleta) {
     val brush = Brush.radialGradient(
-        listOf(0f to p.claro, 0.6f to p.cuerpo, 1f to p.sombra),
+        colors = listOf(p.claro, p.cuerpo, p.sombra),
         center = Offset(cx - rx * 0.3f, cy - ry * 0.4f),
         radius = max(rx, ry) * 1.6f
     )
@@ -104,7 +104,7 @@ private fun DrawScope.huevo(p: Paleta) {
         close()
     }
     val brush = Brush.radialGradient(
-        listOf(0f to p.claro, 0.6f to p.cuerpo, 1f to p.sombra),
+        colors = listOf(p.claro, p.cuerpo, p.sombra),
         center = Offset(80f, 90f),
         radius = 120f
     )
