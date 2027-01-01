@@ -55,6 +55,16 @@ private fun imagenDe(especie: Especie): Int = when (especie) {
     Especie.DRAGON -> R.drawable.dragon_rosa
     Especie.DRAGON_AZUL -> R.drawable.dragon_azul
     Especie.BALLENA -> R.drawable.ballena_morada
+    Especie.CONEJO -> R.drawable.conejo
+    Especie.RENO -> R.drawable.reno
+    Especie.RATON_CHEF -> R.drawable.chef_raton
+    Especie.GATO_GAMBA -> R.drawable.gato_gamba
+    Especie.SUSHI_PEZ -> R.drawable.sushi_pez
+    Especie.PERRO_SALCHICHA -> R.drawable.salchicha
+    Especie.TORTUGA -> R.drawable.tortuga
+    Especie.RAYA_CREPE -> R.drawable.raya_crepe
+    Especie.SERPIENTE_DONUT -> R.drawable.dona_serpiente
+    Especie.AJOLOTE_ROSA -> R.drawable.ajolote_rosa
 }
 
 // Colores del huevo: relleno claro y contorno
@@ -63,6 +73,16 @@ private fun colorHuevo(especie: Especie): Pair<Color, Color> = when (especie) {
     Especie.DRAGON -> Color(0xFFFFCDD2) to Color(0xFFE57373)
     Especie.DRAGON_AZUL -> Color(0xFFBBDEFB) to Color(0xFF1E88E5)
     Especie.BALLENA -> Color(0xFFE1BEE7) to Color(0xFF8E24AA)
+    Especie.CONEJO -> Color(0xFFD7CCC8) to Color(0xFF8D6E63)
+    Especie.RENO -> Color(0xFFD7CCC8) to Color(0xFF6D4C41)
+    Especie.RATON_CHEF -> Color(0xFFECEFF1) to Color(0xFF607D8B)
+    Especie.GATO_GAMBA -> Color(0xFFFFE0B2) to Color(0xFFEF6C00)
+    Especie.SUSHI_PEZ -> Color(0xFFFFF3E0) to Color(0xFFE65100)
+    Especie.PERRO_SALCHICHA -> Color(0xFFFFE0B2) to Color(0xFFA1887F)
+    Especie.TORTUGA -> Color(0xFFDCEDC8) to Color(0xFF2E7D32)
+    Especie.RAYA_CREPE -> Color(0xFFFFE0B2) to Color(0xFFB71C1C)
+    Especie.SERPIENTE_DONUT -> Color(0xFFFFF8E1) to Color(0xFFBF8040)
+    Especie.AJOLOTE_ROSA -> Color(0xFFFCE4EC) to Color(0xFF8E24AA)
 }
 
 // Dibujo en un lienzo de 200 x 200 unidades

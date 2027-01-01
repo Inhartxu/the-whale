@@ -15,7 +15,17 @@ enum class Especie(val nombre: String) {
     POLLITO("Gallina"),
     DRAGON("Dragón rosa"),
     DRAGON_AZUL("Dragón azul"),
-    BALLENA("Ballena morada")
+    BALLENA("Ballena morada"),
+    CONEJO("Conejito"),
+    RENO("Reno"),
+    RATON_CHEF("Ratón chef"),
+    GATO_GAMBA("Gato gamba"),
+    SUSHI_PEZ("Pez sushi"),
+    PERRO_SALCHICHA("Perrito salchicha"),
+    TORTUGA("Tortuga"),
+    RAYA_CREPE("Raya crepe"),
+    SERPIENTE_DONUT("Serpiente dona"),
+    AJOLOTE_ROSA("Ajolote rosa")
 }
 
 enum class Animo { NORMAL, FELIZ, TRISTE, ENFERMO, DORMIDO, MUERTO }

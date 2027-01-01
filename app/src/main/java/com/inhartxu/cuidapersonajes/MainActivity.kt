@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -308,19 +309,29 @@ fun AdopcionDialogo(juego: Juego, onCerrar: () -> Unit) {
         title = { Text("Adopta un personaje") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Especie.entries.forEach { especie ->
-                        val marco = if (especie == elegida) MaterialTheme.colorScheme.primary else Color.Transparent
-                        Column(
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(2.dp, marco, RoundedCornerShape(12.dp))
-                                .clickable { elegida = especie }
-                                .padding(8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Criatura(especie, 1, Animo.NORMAL, Modifier.size(80.dp))
-                            Text(especie.nombre, style = MaterialTheme.typography.labelLarge)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Especie.entries.chunked(3).forEach { fila ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            fila.forEach { especie ->
+                                val marco = if (especie == elegida) MaterialTheme.colorScheme.primary else Color.Transparent
+                                Column(
+                                    Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(2.dp, marco, RoundedCornerShape(12.dp))
+                                        .clickable { elegida = especie }
+                                        .padding(6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Criatura(especie, 1, Animo.NORMAL, Modifier.size(80.dp))
+                                    Text(especie.nombre, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
                         }
                     }
                 }
