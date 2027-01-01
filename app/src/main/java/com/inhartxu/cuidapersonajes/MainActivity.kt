@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -134,15 +133,36 @@ fun Pantalla(juego: Juego) {
                 }
             }
 
-            // Escena con el personaje
+            // Habitaciones: el personaje va a donde elijas
+            if (p != null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Habitacion.entries.forEach { h ->
+                        FilterChip(
+                            selected = p.habitacion == h,
+                            onClick = { juego.irA(h) },
+                            label = { Text("${h.emoji} ${h.nombre}") }
+                        )
+                    }
+                }
+            }
+
+            // Escena: fondo de la habitación y el personaje encima
             Card(Modifier.fillMaxWidth()) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(240.dp)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                        .height(240.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    FondoHabitacion(
+                        habitacion = p?.habitacion ?: Habitacion.SALON,
+                        modifier = Modifier.matchParentSize()
+                    )
                     if (p != null) {
                         val animo = p.animo()
                         val dy = if (animo == Animo.FELIZ) -14f * vaiven else 0f
@@ -152,7 +172,7 @@ fun Pantalla(juego: Juego) {
                             etapa = p.etapa(),
                             animo = animo,
                             modifier = Modifier
-                                .size(200.dp)
+                                .size(190.dp)
                                 .offset(x = dx.dp, y = dy.dp)
                         )
                         Text(
@@ -215,23 +235,28 @@ fun Pantalla(juego: Juego) {
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center
                 )
+
+                // Cuidado: el botón principal depende de la habitación en la que esté
+                val vivo = !p.muerto
+                val principal: Pair<String, () -> Unit> = when (p.habitacion) {
+                    Habitacion.COCINA -> "🍎 Comer" to { juego.comer() }
+                    Habitacion.BANO -> "🚿 Ducha" to { juego.limpiar() }
+                    Habitacion.DORMITORIO -> (if (p.dormido) "☀️ Despertar" else "😴 Dormir") to { juego.dormirODespertar() }
+                    Habitacion.SALON -> "🎾 Jugar" to { juego.jugar() }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = principal.second, enabled = vivo, modifier = Modifier.weight(1f)) {
+                        Text(principal.first)
+                    }
+                    Button(onClick = { juego.medicina() }, enabled = vivo, modifier = Modifier.weight(1f)) {
+                        Text("💊 Medicina")
+                    }
+                    Button(onClick = { juego.mimar() }, enabled = vivo, modifier = Modifier.weight(1f)) {
+                        Text("💗 Mimar")
+                    }
+                }
             } else {
                 Text("Adopta a tu primer personaje con + Nuevo personaje.", textAlign = TextAlign.Center)
-            }
-
-            // Botones de cuidado
-            val vivo = p != null && !p.muerto
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { juego.comer() }, enabled = vivo, modifier = Modifier.weight(1f)) { Text("🍎 Comer") }
-                Button(onClick = { juego.jugar() }, enabled = vivo, modifier = Modifier.weight(1f)) { Text("🎾 Jugar") }
-                Button(onClick = { juego.dormirODespertar() }, enabled = vivo, modifier = Modifier.weight(1f)) {
-                    Text(if (p?.dormido == true) "☀️ Despertar" else "😴 Dormir")
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { juego.limpiar() }, enabled = vivo, modifier = Modifier.weight(1f)) { Text("🧼 Limpiar") }
-                Button(onClick = { juego.medicina() }, enabled = vivo, modifier = Modifier.weight(1f)) { Text("💊 Medicina") }
-                Button(onClick = { juego.mimar() }, enabled = vivo, modifier = Modifier.weight(1f)) { Text("💗 Mimar") }
             }
 
             // Gestión de personajes

@@ -19,6 +19,14 @@ enum class Especie(val nombre: String) {
 
 enum class Animo { NORMAL, FELIZ, TRISTE, ENFERMO, DORMIDO, MUERTO }
 
+// Habitaciones de la casa. Cada cuidado se hace en su sitio, como en Tom 2.
+enum class Habitacion(val nombre: String, val destino: String, val emoji: String) {
+    SALON("Salón", "el salón", "🛋️"),
+    COCINA("Cocina", "la cocina", "🍳"),
+    BANO("Baño", "el baño", "🚿"),
+    DORMITORIO("Dormitorio", "el dormitorio", "🛏️")
+}
+
 val ETAPAS = listOf("Huevo", "Bebé", "Joven", "Adulto")
 // Minutos de vida para pasar a bebé, joven y adulto (ajústalos para probar más rápido o más lento)
 private val MINUTOS_ETAPA = listOf(2.0, 10.0, 25.0)
@@ -38,7 +46,8 @@ class Pet(
     limpieza: Double = 100.0,
     salud: Double = 100.0,
     dormido: Boolean = false,
-    muerto: Boolean = false
+    muerto: Boolean = false,
+    habitacion: Habitacion = Habitacion.SALON
 ) {
     var nombre by mutableStateOf(nombre)
     var edadMin by mutableDoubleStateOf(edad)
@@ -49,6 +58,7 @@ class Pet(
     var salud by mutableDoubleStateOf(salud)
     var dormido by mutableStateOf(dormido)
     var muerto by mutableStateOf(muerto)
+    var habitacion by mutableStateOf(habitacion)
 
     fun etapa(): Int = when {
         edadMin >= MINUTOS_ETAPA[2] -> 3
@@ -107,6 +117,7 @@ class Pet(
         .put("salud", salud)
         .put("dormido", dormido)
         .put("muerto", muerto)
+        .put("habitacion", habitacion.name)
 
     companion object {
         fun fromJson(o: JSONObject) = Pet(
@@ -120,7 +131,8 @@ class Pet(
             limpieza = o.getDouble("limpieza"),
             salud = o.getDouble("salud"),
             dormido = o.getBoolean("dormido"),
-            muerto = o.getBoolean("muerto")
+            muerto = o.getBoolean("muerto"),
+            habitacion = Habitacion.valueOf(o.optString("habitacion", Habitacion.SALON.name))
         )
     }
 }
@@ -186,10 +198,13 @@ class Juego(private val prefs: SharedPreferences?) {
             p.muerto -> "${p.nombre} se ha ido. Puedes quitarlo y adoptar otro."
             p.dormido -> "Zzz..."
             p.salud < 40 -> "${p.nombre} está malito. Dale medicina."
-            p.saciedad < 30 -> "${p.nombre} tiene hambre."
-            p.limpieza < 30 -> "${p.nombre} necesita un baño."
-            p.energia < 20 -> "${p.nombre} está cansado."
-            p.felicidad < 30 -> "${p.nombre} está triste. Juega con él."
+            p.saciedad < 30 && p.habitacion == Habitacion.COCINA -> "${p.nombre} tiene hambre. Dale de comer."
+            p.saciedad < 30 -> "${p.nombre} tiene hambre. Llévalo a la cocina."
+            p.limpieza < 30 && p.habitacion == Habitacion.BANO -> "${p.nombre} necesita una ducha."
+            p.limpieza < 30 -> "${p.nombre} necesita una ducha. Llévalo al baño."
+            p.energia < 20 && p.habitacion == Habitacion.DORMITORIO -> "${p.nombre} tiene sueño."
+            p.energia < 20 -> "${p.nombre} tiene sueño. Llévalo al dormitorio."
+            p.felicidad < 30 -> "${p.nombre} está aburrido. Llévalo al salón a jugar."
             else -> "${p.nombre} está contento."
         }
     }
@@ -201,39 +216,61 @@ class Juego(private val prefs: SharedPreferences?) {
         guardar()
     }
 
-    fun comer() = accion { p ->
+    // Comprueba que el personaje está en la habitación necesaria para un cuidado
+    private fun exige(p: Pet, h: Habitacion): Boolean {
+        if (p.habitacion == h) return true
+        avisar("Llévalo a ${h.destino} primero.")
+        return false
+    }
+
+    fun irA(h: Habitacion) = accion { p ->
         when {
-            p.dormido -> avisar("${p.nombre} está durmiendo, shh...")
-            p.saciedad >= 95 -> avisar("${p.nombre} ya está lleno.")
+            p.dormido -> avisar("Está durmiendo. Despiértalo primero.")
+            p.habitacion == h -> avisar("Ya está en ${h.destino}.")
             else -> {
-                p.saciedad = cl(p.saciedad + 30)
-                p.limpieza = cl(p.limpieza - 5)
-                avisar("¡Qué rico! 🍎")
+                p.habitacion = h
+                avisar("${p.nombre} va a ${h.destino}.")
+            }
+        }
+    }
+
+    fun comer() = accion { p ->
+        if (exige(p, Habitacion.COCINA)) {
+            when {
+                p.dormido -> avisar("${p.nombre} está durmiendo, shh...")
+                p.saciedad >= 95 -> avisar("${p.nombre} ya está lleno.")
+                else -> {
+                    p.saciedad = cl(p.saciedad + 30)
+                    p.limpieza = cl(p.limpieza - 5)
+                    avisar("¡Qué rico! 🍎")
+                }
             }
         }
     }
 
     fun jugar() = accion { p ->
-        when {
-            p.dormido -> avisar("Está durmiendo. Despiértalo primero.")
-            p.energia < 15 -> avisar("Está muy cansado. Mejor que duerma.")
-            else -> {
-                p.felicidad = cl(p.felicidad + 25)
-                p.energia = cl(p.energia - 12)
-                p.saciedad = cl(p.saciedad - 5)
-                avisar("¡Qué divertido! 🎾")
+        if (exige(p, Habitacion.SALON)) {
+            when {
+                p.dormido -> avisar("Está durmiendo. Despiértalo primero.")
+                p.energia < 15 -> avisar("Está muy cansado. Mejor que duerma.")
+                else -> {
+                    p.felicidad = cl(p.felicidad + 25)
+                    p.energia = cl(p.energia - 12)
+                    p.saciedad = cl(p.saciedad - 5)
+                    avisar("¡Qué divertido! 🎾")
+                }
             }
         }
     }
 
     fun dormirODespertar() = accion { p ->
-        when {
-            p.dormido -> {
-                p.dormido = false
-                avisar("${p.nombre} se despierta.")
-            }
-            p.energia >= 95 -> avisar("No tiene sueño ahora.")
-            else -> {
+        if (p.dormido) {
+            p.dormido = false
+            avisar("${p.nombre} se despierta.")
+        } else if (exige(p, Habitacion.DORMITORIO)) {
+            if (p.energia >= 95) {
+                avisar("No tiene sueño ahora.")
+            } else {
                 p.dormido = true
                 avisar("Buenas noches... 😴")
             }
@@ -241,12 +278,14 @@ class Juego(private val prefs: SharedPreferences?) {
     }
 
     fun limpiar() = accion { p ->
-        if (p.dormido) {
-            avisar("Mejor bañarlo cuando despierte.")
-        } else {
-            p.limpieza = 100.0
-            p.felicidad = cl(p.felicidad + 5)
-            avisar("¡Qué limpio y brillante! 🧼")
+        if (exige(p, Habitacion.BANO)) {
+            if (p.dormido) {
+                avisar("Mejor bañarlo cuando despierte.")
+            } else {
+                p.limpieza = 100.0
+                p.felicidad = cl(p.felicidad + 5)
+                avisar("¡Qué limpio y brillante! 🧼")
+            }
         }
     }
 
