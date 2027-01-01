@@ -89,6 +89,8 @@ fun BuscarActualizacion(onCerrar: () -> Unit) {
 @Composable
 fun AjustesDialogo(
     hayPersonaje: Boolean,
+    horizontal: Boolean,
+    onOrientacion: () -> Unit,
     onCerrar: () -> Unit,
     onBuscarActualizaciones: () -> Unit,
     onNuevo: () -> Unit,
@@ -111,6 +113,9 @@ fun AjustesDialogo(
                 }
                 TextButton(onClick = onBuscarActualizaciones, modifier = Modifier.fillMaxWidth()) {
                     Text("Buscar actualizaciones")
+                }
+                TextButton(onClick = onOrientacion, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (horizontal) "Cambiar a vertical" else "Cambiar a horizontal")
                 }
                 Text(
                     "Versión instalada: ${BuildConfig.VERSION_NAME}",

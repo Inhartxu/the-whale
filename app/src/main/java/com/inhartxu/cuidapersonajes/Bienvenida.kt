@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -39,7 +41,7 @@ fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
     val k = 0.3f
     val p = progreso.value
     val zoom = 1f + (1f / k - 1f) * p
-    // El cuerpo del Tamagotchi se va desvaneciendo al final del acercamiento
+    // El aparato se va desvaneciendo al final del acercamiento
     val cuerpo = (1f - (p - 0.6f) / 0.4f).coerceIn(0f, 1f)
 
     BoxWithConstraints(
@@ -50,8 +52,12 @@ fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
     ) {
         val anchoApp = maxWidth
         val altoApp = maxHeight
-        val anchoPantalla = anchoApp * k
-        val altoPantalla = altoApp * k
+        val sw = anchoApp * k
+        val sh = altoApp * k
+        // Márgenes del aparato: arriba para el llavero, abajo para los botones
+        val margenLado = 30.dp
+        val margenArriba = 40.dp
+        val margenAbajo = 90.dp
 
         Box(
             Modifier
@@ -62,28 +68,49 @@ fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
                 },
             contentAlignment = Alignment.Center
         ) {
-            // Cuerpo del Tamagotchi
+            // Cuerpo con forma de Tamagotchi: ovalado, llavero arriba y tres botones abajo
             Canvas(
                 Modifier
-                    .size(anchoPantalla + 40.dp, altoPantalla + 60.dp)
+                    .size(sw + margenLado * 2, sh + margenArriba + margenAbajo)
                     .graphicsLayer { alpha = cuerpo }
             ) {
+                val w = size.width
+                val h = size.height
+                // Llavero
+                drawCircle(
+                    color = Color(0xFFB0BEC5),
+                    radius = 12.dp.toPx(),
+                    center = Offset(w / 2f, 6.dp.toPx()),
+                    style = Stroke(width = 5.dp.toPx())
+                )
+                // Carcasa
                 drawRoundRect(
                     color = Color(0xFFE85D75),
-                    cornerRadius = CornerRadius(56f)
+                    cornerRadius = CornerRadius(w * 0.5f, h * 0.42f)
                 )
                 drawRoundRect(
                     color = Color(0xFF9E2A4B),
-                    cornerRadius = CornerRadius(56f),
-                    style = Stroke(width = 8f)
+                    cornerRadius = CornerRadius(w * 0.5f, h * 0.42f),
+                    style = Stroke(width = 6.dp.toPx())
                 )
+                // Botones
+                val yBotones = h - 34.dp.toPx()
+                listOf(-26.dp, 0.dp, 26.dp).forEach { dx ->
+                    drawCircle(
+                        color = Color(0xFFFFE08A),
+                        radius = 9.dp.toPx(),
+                        center = Offset(w / 2f + dx.toPx(), yBotones)
+                    )
+                }
             }
 
-            // Pantalla: muestra la app completa reducida y recortada
+            // Pantalla: muestra el juego reducido y recortado
             Box(
                 Modifier
-                    .size(anchoPantalla, altoPantalla)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(sw, sh)
+                    .offset(y = -(margenAbajo - margenArriba) / 2)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF1B1F23))
                     .clipToBounds()
             ) {
                 Box(

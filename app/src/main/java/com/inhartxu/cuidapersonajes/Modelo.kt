@@ -45,7 +45,7 @@ val ETAPAS = listOf("Huevo", "Bebé", "Joven", "Adulto")
 const val META_HUEVO = 1440.0
 const val JOVEN_MIN = 2880.0
 const val ADULTO_MIN = 5760.0
-const val MAX_PERSONAJES = 3
+const val MAX_PERSONAJES = 12
 private const val CLAVE_GUARDADO = "estado"
 
 private fun cl(v: Double) = v.coerceIn(0.0, 100.0)

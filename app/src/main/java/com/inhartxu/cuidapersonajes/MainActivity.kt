@@ -1,5 +1,8 @@
 package com.inhartxu.cuidapersonajes
 
+import android.app.Activity
+import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,6 +75,11 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         juego = Juego(getSharedPreferences("cuida_personajes", MODE_PRIVATE))
+        requestedOrientation = if (esHorizontal()) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         setContent {
             val oscuro = isSystemInDarkTheme()
             MaterialTheme(
@@ -81,10 +90,11 @@ class MainActivity : ComponentActivity() {
                 }
             ) {
                 var bienvenida by remember { mutableStateOf(true) }
-                if (bienvenida) {
-                    Bienvenida(juego) { bienvenida = false }
-                } else {
-                    Pantalla(juego)
+                var enVecindario by remember { mutableStateOf(false) }
+                when {
+                    bienvenida -> Bienvenida(juego) { bienvenida = false }
+                    enVecindario -> Vecindario(juego) { enVecindario = false }
+                    else -> Pantalla(juego) { enVecindario = true }
                 }
             }
         }
@@ -97,7 +107,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Pantalla(juego: Juego) {
+fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     // Busca actualizaciones en GitHub y muestra el aviso si hay una nueva versión
     UpdateCheck()
 
@@ -121,11 +131,16 @@ fun Pantalla(juego: Juego) {
     var verQuitar by remember { mutableStateOf(false) }
     var verAjustes by remember { mutableStateOf(false) }
     var buscarActualizaciones by remember { mutableStateOf(false) }
+    var verInfo by remember { mutableStateOf(true) }
     val p = juego.actual
+    val contexto = LocalContext.current
+    val actividad = contexto as? Activity
 
     if (verAjustes) {
         AjustesDialogo(
             hayPersonaje = p != null,
+            horizontal = contexto.esHorizontal(),
+            onOrientacion = { actividad?.alternarOrientacion() },
             onCerrar = { verAjustes = false },
             onBuscarActualizaciones = {
                 verAjustes = false
@@ -148,6 +163,7 @@ fun Pantalla(juego: Juego) {
     if (buscarActualizaciones) {
         BuscarActualizacion(onCerrar = { buscarActualizaciones = false })
     }
+
 
     // Pantalla completa: la habitación ocupa todo y los controles flotan encima
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -179,14 +195,24 @@ fun Pantalla(juego: Juego) {
             )
         }
 
-        // Arriba: personajes, ajustes y estado
+        // Arriba: un espacio, botones de casas y nuevo personaje, personajes y estado
         Column(
             Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(top = 8.dp, start = 8.dp, end = 8.dp),
+                .padding(top = 28.dp, start = 8.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Button(onClick = onCasas) { Text("🏠 Casas") }
+                Button(onClick = {
+                    if (juego.pets.size >= MAX_PERSONAJES) {
+                        juego.avisar("Ya tienes $MAX_PERSONAJES personajes. Quita uno para adoptar otro.")
+                    } else {
+                        verAdopcion = true
+                    }
+                }) { Text("+ Nuevo personaje") }
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier
@@ -205,23 +231,38 @@ fun Pantalla(juego: Juego) {
                 TextButton(onClick = { verAjustes = true }) { Text("⚙ Ajustes") }
             }
             if (p != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
-                ) {
-                    Column(Modifier.padding(8.dp)) {
-                        Text(
-                            "${p.nombre} · ${p.especie.nombre}",
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        val subtitulo = if (p.eclosionado) {
-                            "${ETAPAS[p.etapa()]} · ${p.edadMin.toInt()} min de vida"
-                        } else {
-                            val falta = p.minutosParaEclosionar().toInt()
-                            "Huevo · eclosiona en ${falta / 60} h ${falta % 60} min"
+                if (verInfo) {
+                    Surface(
+                        Modifier.clickable { verInfo = false },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                    ) {
+                        Column(Modifier.padding(8.dp)) {
+                            Text(
+                                "${p.nombre} · ${p.especie.nombre}",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            val subtitulo = if (p.eclosionado) {
+                                "${ETAPAS[p.etapa()]} · ${p.edadMin.toInt()} min de vida"
+                            } else {
+                                val falta = p.minutosParaEclosionar().toInt()
+                                "Huevo · eclosiona en ${falta / 60} h ${falta % 60} min"
+                            }
+                            Text(subtitulo, style = MaterialTheme.typography.bodySmall)
+                            Text(juego.textoEstado(p), style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(subtitulo, style = MaterialTheme.typography.bodySmall)
-                        Text(juego.textoEstado(p), style = MaterialTheme.typography.bodySmall)
+                    }
+                } else {
+                    Surface(
+                        Modifier.clickable { verInfo = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            p.nombre,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }
@@ -381,4 +422,19 @@ fun AdopcionDialogo(juego: Juego, onCerrar: () -> Unit) {
             TextButton(onClick = onCerrar) { Text("Cancelar") }
         }
     )
+}
+
+// Orientación: vertical por defecto; el ajuste la cambia y se recuerda.
+fun Context.esHorizontal(): Boolean =
+    getSharedPreferences("cuida_personajes", Context.MODE_PRIVATE).getBoolean("horizontal", false)
+
+fun Activity.alternarOrientacion() {
+    val prefs = getSharedPreferences("cuida_personajes", Context.MODE_PRIVATE)
+    val horizontal = !prefs.getBoolean("horizontal", false)
+    prefs.edit().putBoolean("horizontal", horizontal).apply()
+    requestedOrientation = if (horizontal) {
+        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    } else {
+        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
 }
