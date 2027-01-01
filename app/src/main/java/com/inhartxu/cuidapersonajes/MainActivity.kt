@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,17 +25,17 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -52,6 +53,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -60,6 +64,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Pantalla completa: ocultamos barras del sistema (se muestran al deslizar)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         juego = Juego(getSharedPreferences("cuida_personajes", MODE_PRIVATE))
         setContent {
             val oscuro = isSystemInDarkTheme()
@@ -70,7 +80,12 @@ class MainActivity : ComponentActivity() {
                     lightColorScheme(primary = Color(0xFF2A9D8F))
                 }
             ) {
-                Pantalla(juego)
+                var bienvenida by remember { mutableStateOf(true) }
+                if (bienvenida) {
+                    Bienvenida(juego) { bienvenida = false }
+                } else {
+                    Pantalla(juego)
+                }
             }
         }
     }
@@ -110,10 +125,23 @@ fun Pantalla(juego: Juego) {
 
     if (verAjustes) {
         AjustesDialogo(
+            hayPersonaje = p != null,
             onCerrar = { verAjustes = false },
             onBuscarActualizaciones = {
                 verAjustes = false
                 buscarActualizaciones = true
+            },
+            onNuevo = {
+                verAjustes = false
+                if (juego.pets.size >= MAX_PERSONAJES) {
+                    juego.avisar("Ya tienes $MAX_PERSONAJES personajes. Quita uno para adoptar otro.")
+                } else {
+                    verAdopcion = true
+                }
+            },
+            onQuitar = {
+                verAjustes = false
+                verQuitar = true
             }
         )
     }
@@ -121,151 +149,101 @@ fun Pantalla(juego: Juego) {
         BuscarActualizacion(onCerrar = { buscarActualizaciones = false })
     }
 
-    Scaffold { relleno ->
+    // Pantalla completa: la habitación ocupa todo y los controles flotan encima
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        FondoHabitacion(
+            habitacion = p?.habitacion ?: Habitacion.SALON,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        if (p != null) {
+            val animo = p.animo()
+            val dy = if (animo == Animo.FELIZ) -14f * vaiven else 0f
+            val dx = if (animo == Animo.TRISTE || animo == Animo.ENFERMO) (vaiven - 0.5f) * 8f else 0f
+            Criatura(
+                especie = p.especie,
+                etapa = p.etapa(),
+                animo = animo,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(220.dp)
+                    .offset(x = dx.dp, y = dy.dp)
+            )
+        } else {
+            Text(
+                "Adopta a tu primer personaje desde Ajustes.",
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp),
+                textAlign = TextAlign.Center
+            )
+        }
+
+        // Arriba: personajes, ajustes y estado
         Column(
             Modifier
-                .fillMaxSize()
-                .padding(relleno)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(top = 8.dp, start = 8.dp, end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { verAjustes = true }) { Text("⚙ Ajustes") }
-            }
-            Text("Cuida a tu personaje", style = MaterialTheme.typography.headlineSmall)
-
-            // Pestañas con los personajes
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                juego.pets.forEachIndexed { i, pet ->
-                    FilterChip(
-                        selected = i == juego.activo,
-                        onClick = { juego.activo = i },
-                        label = { Text(pet.nombre + if (pet.muerto) " ☠️" else "") }
-                    )
-                }
-            }
-
-            // Habitaciones: el personaje va a donde elijas
-            if (p != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Habitacion.entries.forEach { h ->
+                    juego.pets.forEachIndexed { i, pet ->
                         FilterChip(
-                            selected = p.habitacion == h,
-                            onClick = { juego.irA(h) },
-                            label = { Text("${h.emoji} ${h.nombre}") }
+                            selected = i == juego.activo,
+                            onClick = { juego.activo = i },
+                            label = { Text(pet.nombre + if (pet.muerto) " ☠️" else "") }
                         )
                     }
                 }
+                TextButton(onClick = { verAjustes = true }) { Text("⚙ Ajustes") }
             }
-
-            // Escena: fondo de la habitación y el personaje encima
-            Card(Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(240.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    FondoHabitacion(
-                        habitacion = p?.habitacion ?: Habitacion.SALON,
-                        modifier = Modifier.matchParentSize()
-                    )
-                    if (p != null) {
-                        val animo = p.animo()
-                        val dy = if (animo == Animo.FELIZ) -14f * vaiven else 0f
-                        val dx = if (animo == Animo.TRISTE || animo == Animo.ENFERMO) (vaiven - 0.5f) * 8f else 0f
-                        Criatura(
-                            especie = p.especie,
-                            etapa = p.etapa(),
-                            animo = animo,
-                            modifier = Modifier
-                                .size(190.dp)
-                                .offset(x = dx.dp, y = dy.dp)
-                        )
-                        Text(
-                            text = when (animo) {
-                                Animo.MUERTO -> "☠️"
-                                Animo.DORMIDO -> "💤"
-                                Animo.ENFERMO -> "🤒"
-                                else -> ""
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(12.dp),
-                            fontSize = 22.sp
-                        )
-                    } else {
-                        Text("🪹", fontSize = 64.sp)
-                    }
-                }
-            }
-
             if (p != null) {
-                Text(
-                    "${p.nombre} · ${p.especie.nombre}",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                val subtitulo = if (p.eclosionado) {
-                    "${ETAPAS[p.etapa()]} · ${p.edadMin.toInt()} min de vida"
-                } else {
-                    val falta = p.minutosParaEclosionar().toInt()
-                    "Huevo · eclosiona en ${falta / 60} h ${falta % 60} min"
-                }
-                Text(subtitulo, style = MaterialTheme.typography.bodyMedium)
-
-                listOf(
-                    "Saciedad" to p.saciedad,
-                    "Felicidad" to p.felicidad,
-                    "Energía" to p.energia,
-                    "Limpieza" to p.limpieza,
-                    "Salud" to p.salud
-                ).forEach { (nombre, valor) ->
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(nombre)
-                            Text("${valor.roundToInt()}%")
-                        }
-                        LinearProgressIndicator(
-                            progress = { (valor / 100.0).toFloat() },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = if (valor < 30) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                ) {
+                    Column(Modifier.padding(8.dp)) {
+                        Text(
+                            "${p.nombre} · ${p.especie.nombre}",
+                            style = MaterialTheme.typography.titleSmall
                         )
+                        val subtitulo = if (p.eclosionado) {
+                            "${ETAPAS[p.etapa()]} · ${p.edadMin.toInt()} min de vida"
+                        } else {
+                            val falta = p.minutosParaEclosionar().toInt()
+                            "Huevo · eclosiona en ${falta / 60} h ${falta % 60} min"
+                        }
+                        Text(subtitulo, style = MaterialTheme.typography.bodySmall)
+                        Text(juego.textoEstado(p), style = MaterialTheme.typography.bodySmall)
                     }
                 }
+            }
+        }
 
-                Text(
-                    juego.textoEstado(p),
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center
-                )
-
-                // Cuidado: el botón principal depende de la habitación en la que esté
-                val vivo = !p.muerto
-                val principal: Pair<String, () -> Unit> = when (p.habitacion) {
-                    Habitacion.COCINA -> "🍎 Comer" to { juego.comer() }
-                    Habitacion.BANO -> "🚿 Ducha" to { juego.limpiar() }
-                    Habitacion.DORMITORIO -> (if (p.dormido) "☀️ Despertar" else "😴 Dormir") to { juego.dormirODespertar() }
-                    Habitacion.SALON -> "🎾 Jugar" to { juego.jugar() }
-                }
+        // Abajo: acción principal de la habitación y los botones circulares
+        if (p != null) {
+            val vivo = !p.muerto
+            val principal: Pair<String, () -> Unit> = when (p.habitacion) {
+                Habitacion.COCINA -> "🍎 Comer" to { juego.comer() }
+                Habitacion.BANO -> "🚿 Ducha" to { juego.limpiar() }
+                Habitacion.DORMITORIO -> (if (p.dormido) "☀️ Despertar" else "😴 Dormir") to { juego.dormirODespertar() }
+                Habitacion.SALON -> "🎾 Jugar" to { juego.jugar() }
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = principal.second, enabled = vivo, modifier = Modifier.weight(1f)) {
                         Text(principal.first)
@@ -277,20 +255,16 @@ fun Pantalla(juego: Juego) {
                         Text("💗 Mimar")
                     }
                 }
-            } else {
-                Text("Adopta a tu primer personaje con + Nuevo personaje.", textAlign = TextAlign.Center)
-            }
-
-            // Gestión de personajes
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
-                    if (juego.pets.size >= MAX_PERSONAJES) {
-                        juego.avisar("Ya tienes $MAX_PERSONAJES personajes. Quita uno para adoptar otro.")
-                    } else {
-                        verAdopcion = true
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Habitacion.entries.forEach { h ->
+                        BotonHabitacion(
+                            habitacion = h,
+                            valor = valorDe(p, h),
+                            seleccionada = p.habitacion == h,
+                            onClick = { juego.irA(h) }
+                        )
                     }
-                }) { Text("+ Nuevo personaje") }
-                OutlinedButton(onClick = { verQuitar = true }, enabled = p != null) { Text("Quitar este") }
+                }
             }
         }
     }
@@ -314,6 +288,40 @@ fun Pantalla(juego: Juego) {
                 TextButton(onClick = { verQuitar = false }) { Text("Cancelar") }
             }
         )
+    }
+}
+
+// Cada habitación enseña una necesidad: el anillo se vacía y se pone rojo cuando está baja.
+private fun valorDe(p: Pet, h: Habitacion): Double = when (h) {
+    Habitacion.COCINA -> p.saciedad
+    Habitacion.SALON -> p.felicidad
+    Habitacion.BANO -> p.limpieza
+    Habitacion.DORMITORIO -> p.energia
+}
+
+@Composable
+fun BotonHabitacion(habitacion: Habitacion, valor: Double, seleccionada: Boolean, onClick: () -> Unit) {
+    val color = if (valor < 30) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val marco = if (seleccionada) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier
+    Box(
+        Modifier
+            .size(70.dp)
+            .then(marco)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            progress = { (valor / 100.0).toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            color = color,
+            strokeWidth = 5.dp,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+        Text(habitacion.emoji, fontSize = 26.sp)
     }
 }
 

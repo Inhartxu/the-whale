@@ -85,15 +85,31 @@ fun BuscarActualizacion(onCerrar: () -> Unit) {
     }
 }
 
-// Menú de ajustes. De momento solo tiene el comprobador de actualizaciones.
+// Menú de ajustes: personajes y comprobador de actualizaciones.
 @Composable
-fun AjustesDialogo(onCerrar: () -> Unit, onBuscarActualizaciones: () -> Unit) {
+fun AjustesDialogo(
+    hayPersonaje: Boolean,
+    onCerrar: () -> Unit,
+    onBuscarActualizaciones: () -> Unit,
+    onNuevo: () -> Unit,
+    onQuitar: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onCerrar,
         title = { Text("Ajustes") },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                TextButton(onClick = onBuscarActualizaciones) {
+                TextButton(onClick = onNuevo, modifier = Modifier.fillMaxWidth()) {
+                    Text("+ Nuevo personaje")
+                }
+                TextButton(
+                    onClick = onQuitar,
+                    enabled = hayPersonaje,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Quitar este personaje")
+                }
+                TextButton(onClick = onBuscarActualizaciones, modifier = Modifier.fillMaxWidth()) {
                     Text("Buscar actualizaciones")
                 }
                 Text(
