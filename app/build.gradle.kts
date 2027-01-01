@@ -5,8 +5,8 @@ plugins {
 }
 
 // Versión de la app. Súbela en cada release (vX.Y.Z en Git).
-val appVersionCode = 8
-val appVersionName = "0.8"
+val appVersionCode = 9
+val appVersionName = "0.9"
 
 android {
     namespace = "com.inhartxu.cuidapersonajes"
