@@ -12,9 +12,10 @@ import org.json.JSONObject
 import kotlin.math.max
 
 enum class Especie(val nombre: String) {
-    POLLITO("Pollito"),
-    DRAGON("Dragoncito"),
-    BALLENA("Ballenita")
+    POLLITO("Gallina"),
+    DRAGON("Dragón rosa"),
+    DRAGON_AZUL("Dragón azul"),
+    BALLENA("Ballena morada")
 }
 
 enum class Animo { NORMAL, FELIZ, TRISTE, ENFERMO, DORMIDO, MUERTO }
@@ -28,8 +29,11 @@ enum class Habitacion(val nombre: String, val destino: String, val emoji: String
 }
 
 val ETAPAS = listOf("Huevo", "Bebé", "Joven", "Adulto")
-// Minutos de vida para pasar a bebé, joven y adulto (ajústalos para probar más rápido o más lento)
-private val MINUTOS_ETAPA = listOf(2.0, 10.0, 25.0)
+// Tiempos "base" en minutos. Con estadísticas medias (50 %) el huevo tarda un día (1440 min);
+// con todo al 100 % tarda unas 14 horas. Las estadísticas también aceleran el crecimiento.
+const val META_HUEVO = 1440.0
+const val JOVEN_MIN = 2880.0
+const val ADULTO_MIN = 5760.0
 const val MAX_PERSONAJES = 3
 private const val CLAVE_GUARDADO = "estado"
 
@@ -47,7 +51,9 @@ class Pet(
     salud: Double = 100.0,
     dormido: Boolean = false,
     muerto: Boolean = false,
-    habitacion: Habitacion = Habitacion.SALON
+    habitacion: Habitacion = Habitacion.SALON,
+    huevoMin: Double = 0.0,
+    eclosionado: Boolean = false
 ) {
     var nombre by mutableStateOf(nombre)
     var edadMin by mutableDoubleStateOf(edad)
@@ -59,13 +65,28 @@ class Pet(
     var dormido by mutableStateOf(dormido)
     var muerto by mutableStateOf(muerto)
     var habitacion by mutableStateOf(habitacion)
+    var huevoMin by mutableDoubleStateOf(huevoMin)
+    var eclosionado by mutableStateOf(eclosionado)
 
     fun etapa(): Int = when {
-        edadMin >= MINUTOS_ETAPA[2] -> 3
-        edadMin >= MINUTOS_ETAPA[1] -> 2
-        edadMin >= MINUTOS_ETAPA[0] -> 1
-        else -> 0
+        !eclosionado -> 0
+        edadMin >= ADULTO_MIN -> 3
+        edadMin >= JOVEN_MIN -> 2
+        else -> 1
     }
+
+    // Calidad de los cuidados entre 0 y 1, según las cinco estadísticas
+    fun calidad(): Double = (saciedad + felicidad + energia + limpieza + salud) / 500.0
+
+    // Velocidad del tiempo: 0.5 con todo a 0, 1 con la media al 50 %, 1.715 con todo al 100 %
+    fun factorTiempo(): Double {
+        val c = calidad()
+        return if (c < 0.5) 0.5 + c else 1.0 + (c - 0.5) * 1.43
+    }
+
+    // Minutos reales que faltan para que eclosione
+    fun minutosParaEclosionar(): Double =
+        ((META_HUEVO - huevoMin) / factorTiempo()).coerceAtLeast(0.0)
 
     fun animo(): Animo = when {
         muerto -> Animo.MUERTO
@@ -79,7 +100,13 @@ class Pet(
     // Simula el paso del tiempo (en minutos) para este personaje
     fun avanzar(min: Double) {
         if (muerto) return
-        edadMin += min
+        val f = factorTiempo()
+        if (!eclosionado) {
+            huevoMin += min * f
+            if (huevoMin >= META_HUEVO) eclosionado = true
+        } else {
+            edadMin += min * f
+        }
         if (dormido) {
             energia = cl(energia + 4 * min)
             saciedad = cl(saciedad - 0.5 * min)
@@ -118,6 +145,8 @@ class Pet(
         .put("dormido", dormido)
         .put("muerto", muerto)
         .put("habitacion", habitacion.name)
+        .put("huevoMin", huevoMin)
+        .put("eclosionado", eclosionado)
 
     companion object {
         fun fromJson(o: JSONObject) = Pet(
@@ -132,7 +161,9 @@ class Pet(
             salud = o.getDouble("salud"),
             dormido = o.getBoolean("dormido"),
             muerto = o.getBoolean("muerto"),
-            habitacion = Habitacion.valueOf(o.optString("habitacion", Habitacion.SALON.name))
+            habitacion = Habitacion.valueOf(o.optString("habitacion", Habitacion.SALON.name)),
+            huevoMin = o.optDouble("huevoMin", META_HUEVO),
+            eclosionado = o.optBoolean("eclosionado", true)
         )
     }
 }
@@ -182,7 +213,11 @@ class Juego(private val prefs: SharedPreferences?) {
         ultimo = ahora
         if (min <= 0.0) return
         min = min.coerceAtMost(480.0)
-        pets.forEach { it.avanzar(min) }
+        pets.forEach { p ->
+            val estabaHuevo = !p.eclosionado
+            p.avanzar(min)
+            if (estabaHuevo && p.eclosionado) avisar("¡${p.nombre} ha eclosionado! 🐣")
+        }
         contador++
         if (contador % 10 == 0) guardar()
     }
@@ -196,6 +231,7 @@ class Juego(private val prefs: SharedPreferences?) {
         if (System.currentTimeMillis() < avisoHasta && aviso.isNotEmpty()) return aviso
         return when {
             p.muerto -> "${p.nombre} se ha ido. Puedes quitarlo y adoptar otro."
+            !p.eclosionado -> "${p.nombre} está dentro del huevo. Cuídalo para que eclosione."
             p.dormido -> "Zzz..."
             p.salud < 40 -> "${p.nombre} está malito. Dale medicina."
             p.saciedad < 30 && p.habitacion == Habitacion.COCINA -> "${p.nombre} tiene hambre. Dale de comer."

@@ -198,10 +198,13 @@ fun Pantalla(juego: Juego) {
                     "${p.nombre} · ${p.especie.nombre}",
                     style = MaterialTheme.typography.titleMedium
                 )
-                Text(
-                    "${ETAPAS[p.etapa()]} · ${p.edadMin.toInt()} min de vida",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                val subtitulo = if (p.eclosionado) {
+                    "${ETAPAS[p.etapa()]} · ${p.edadMin.toInt()} min de vida"
+                } else {
+                    val falta = p.minutosParaEclosionar().toInt()
+                    "Huevo · eclosiona en ${falta / 60} h ${falta % 60} min"
+                }
+                Text(subtitulo, style = MaterialTheme.typography.bodyMedium)
 
                 listOf(
                     "Saciedad" to p.saciedad,
