@@ -50,9 +50,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -132,6 +135,9 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     var verAjustes by remember { mutableStateOf(false) }
     var buscarActualizaciones by remember { mutableStateOf(false) }
     var verInfo by remember { mutableStateOf(true) }
+    var verNevera by remember { mutableStateOf(false) }
+    // Zona de pantalla donde está el personaje (para soltar comida encima)
+    var areaPersonaje by remember { mutableStateOf<Rect?>(null) }
     val p = juego.actual
     val contexto = LocalContext.current
     val actividad = contexto as? Activity
@@ -163,6 +169,9 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     if (buscarActualizaciones) {
         BuscarActualizacion(onCerrar = { buscarActualizaciones = false })
     }
+    if (verNevera) {
+        NeveraDialogo(juego) { verNevera = false }
+    }
 
 
     // Pantalla completa: la habitación ocupa todo y los controles flotan encima
@@ -176,6 +185,7 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
             val animo = p.animo()
             val dy = if (animo == Animo.FELIZ) -14f * vaiven else 0f
             val dx = if (animo == Animo.TRISTE || animo == Animo.ENFERMO) (vaiven - 0.5f) * 8f else 0f
+            val tumbado = p.dormido && p.habitacion == Habitacion.DORMITORIO
             Criatura(
                 especie = p.especie,
                 etapa = p.etapa(),
@@ -184,7 +194,27 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                     .align(Alignment.Center)
                     .size(220.dp)
                     .offset(x = dx.dp, y = dy.dp)
+                    .graphicsLayer { rotationZ = if (tumbado) 90f else 0f }
+                    .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
             )
+            // Nevera: solo en la cocina
+            if (p.habitacion == Habitacion.COCINA) {
+                Column(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                        .offset(y = (-40).dp)
+                        .size(width = 76.dp, height = 104.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFE3F2FD))
+                        .clickable { verNevera = true },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("🧊", fontSize = 34.sp)
+                    Text("Nevera", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1B3A4B))
+                }
+            }
         } else {
             Text(
                 "Adopta a tu primer personaje desde Ajustes.",
@@ -250,6 +280,10 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                             }
                             Text(subtitulo, style = MaterialTheme.typography.bodySmall)
                             Text(juego.textoEstado(p), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "🪙 ${juego.monedas} monedas · 🍎 ${juego.alimentos} alimentos",
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
                 } else {
@@ -286,6 +320,9 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (p.habitacion == Habitacion.COCINA) {
+                    MesaComida(juego, areaPersonaje)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = principal.second, enabled = vivo, modifier = Modifier.weight(1f)) {
                         Text(principal.first)

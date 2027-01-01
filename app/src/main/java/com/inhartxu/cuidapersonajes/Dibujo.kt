@@ -65,6 +65,11 @@ private fun imagenDe(especie: Especie): Int = when (especie) {
     Especie.RAYA_CREPE -> R.drawable.raya_crepe
     Especie.SERPIENTE_DONUT -> R.drawable.dona_serpiente
     Especie.AJOLOTE_ROSA -> R.drawable.ajolote_rosa
+    Especie.DRAGON_AMARILLO -> R.drawable.dragon_amarillo
+    Especie.DRAGON_VERDE -> R.drawable.dragon_verde
+    Especie.DRAGON_ROJO -> R.drawable.dragon_rojo
+    Especie.DRAGON_MORADO -> R.drawable.dragon_morado
+    Especie.VACA_VERDE -> R.drawable.vaca_verde
 }
 
 // Colores del huevo: relleno claro y contorno
@@ -83,6 +88,11 @@ private fun colorHuevo(especie: Especie): Pair<Color, Color> = when (especie) {
     Especie.RAYA_CREPE -> Color(0xFFFFE0B2) to Color(0xFFB71C1C)
     Especie.SERPIENTE_DONUT -> Color(0xFFFFF8E1) to Color(0xFFBF8040)
     Especie.AJOLOTE_ROSA -> Color(0xFFFCE4EC) to Color(0xFF8E24AA)
+    Especie.DRAGON_AMARILLO -> Color(0xFFFFF59D) to Color(0xFFF9A825)
+    Especie.DRAGON_VERDE -> Color(0xFFC8E6C9) to Color(0xFF2E7D32)
+    Especie.DRAGON_ROJO -> Color(0xFFFFCDD2) to Color(0xFFC62828)
+    Especie.DRAGON_MORADO -> Color(0xFFE1BEE7) to Color(0xFF6A1B9A)
+    Especie.VACA_VERDE -> Color(0xFFF1F8E9) to Color(0xFF689F38)
 }
 
 // Dibujo en un lienzo de 200 x 200 unidades

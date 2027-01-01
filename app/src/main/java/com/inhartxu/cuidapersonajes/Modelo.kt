@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
@@ -25,7 +26,12 @@ enum class Especie(val nombre: String) {
     TORTUGA("Tortuga"),
     RAYA_CREPE("Raya crepe"),
     SERPIENTE_DONUT("Serpiente dona"),
-    AJOLOTE_ROSA("Ajolote rosa")
+    AJOLOTE_ROSA("Ajolote rosa"),
+    DRAGON_AMARILLO("Dragón amarillo"),
+    DRAGON_VERDE("Dragón verde"),
+    DRAGON_ROJO("Dragón rojo"),
+    DRAGON_MORADO("Dragón morado"),
+    VACA_VERDE("Vaca verde")
 }
 
 enum class Animo { NORMAL, FELIZ, TRISTE, ENFERMO, DORMIDO, MUERTO }
@@ -179,10 +185,25 @@ class Pet(
     }
 }
 
+enum class Comida(val nombre: String, val emoji: String) {
+    MANZANA("Manzana", "🍎"),
+    PLATANO("Plátano", "🍌"),
+    PIZZA("Pizza", "🍕"),
+    TARTA("Tarta", "🍰"),
+    ZANAHORIA("Zanahoria", "🥕"),
+    SUSHI("Sushi", "🍣"),
+    TORTITAS("Tortitas", "🥞"),
+    DONUT("Donut", "🍩")
+}
+
 class Juego(private val prefs: SharedPreferences?) {
     val pets = mutableStateListOf<Pet>()
     var activo by mutableIntStateOf(0)
     var aviso by mutableStateOf("")
+    var monedas by mutableIntStateOf(0)
+    // Comida guardada por tipo; cada tipo empieza con una unidad
+    val inventario = mutableStateMapOf<Comida, Int>()
+    val alimentos: Int get() = inventario.values.sum()
 
     private var avisoHasta = 0L
     private var ultimo = System.currentTimeMillis()
@@ -192,6 +213,7 @@ class Juego(private val prefs: SharedPreferences?) {
         get() = pets.getOrNull(activo)
 
     init {
+        Comida.entries.forEach { inventario[it] = 1 }
         cargar()
     }
 
@@ -203,6 +225,10 @@ class Juego(private val prefs: SharedPreferences?) {
             for (i in 0 until arr.length()) pets.add(Pet.fromJson(arr.getJSONObject(i)))
             activo = obj.optInt("activo", 0).coerceIn(0, max(0, pets.lastIndex))
             ultimo = obj.optLong("ultimo", ultimo)
+            monedas = obj.optInt("monedas", 0)
+            obj.optJSONObject("comidas")?.let { o ->
+                Comida.entries.forEach { c -> if (o.has(c.name)) inventario[c] = o.optInt(c.name, 0) }
+            }
         } catch (e: Exception) {
             pets.clear()
         }
@@ -215,6 +241,8 @@ class Juego(private val prefs: SharedPreferences?) {
             .put("pets", arr)
             .put("activo", activo)
             .put("ultimo", ultimo)
+            .put("monedas", monedas)
+            .put("comidas", JSONObject().also { j -> Comida.entries.forEach { c -> j.put(c.name, inventario[c] ?: 0) } })
         prefs?.edit()?.putString(CLAVE_GUARDADO, obj.toString())?.apply()
     }
 
@@ -281,18 +309,45 @@ class Juego(private val prefs: SharedPreferences?) {
         }
     }
 
-    fun comer() = accion { p ->
+    // Da de comer una comida concreta: consume una unidad y da 1000 monedas
+    fun alimentar(c: Comida) = accion { p ->
         if (exige(p, Habitacion.COCINA)) {
+            val cantidad = inventario[c] ?: 0
             when {
                 p.dormido -> avisar("${p.nombre} está durmiendo, shh...")
+                cantidad <= 0 -> avisar("No te quedan ${c.nombre.lowercase()}. Compra en la tienda 🛒")
                 p.saciedad >= 95 -> avisar("${p.nombre} ya está lleno.")
                 else -> {
+                    inventario[c] = cantidad - 1
+                    monedas += 1000
                     p.saciedad = cl(p.saciedad + 30)
                     p.limpieza = cl(p.limpieza - 5)
-                    avisar("¡Qué rico! 🍎")
+                    avisar("¡Qué rico! ${c.emoji} +1000 monedas")
                 }
             }
         }
+    }
+
+    // Comer con lo primero que haya en la nevera (botón principal de la cocina)
+    fun comer() {
+        val c = Comida.entries.firstOrNull { (inventario[it] ?: 0) > 0 }
+        if (c == null) {
+            avisar("No te quedan alimentos. Compra en la tienda 🛒")
+        } else {
+            alimentar(c)
+        }
+    }
+
+    // Cada unidad cuesta 1 moneda
+    fun comprar(c: Comida, cantidad: Int) {
+        if (monedas >= cantidad) {
+            monedas -= cantidad
+            inventario[c] = (inventario[c] ?: 0) + cantidad
+            avisar("Has comprado $cantidad ${c.emoji}")
+        } else {
+            avisar("No tienes monedas suficientes.")
+        }
+        guardar()
     }
 
     fun jugar() = accion { p ->
