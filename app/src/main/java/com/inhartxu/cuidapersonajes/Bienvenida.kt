@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
 
 // Animación de entrada: un Tamagotchi se acerca hasta que su pantalla ocupa toda la app
 // y entonces aparece la pantalla de juego.
@@ -54,10 +57,12 @@ fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
         val altoApp = maxHeight
         val sw = anchoApp * k
         val sh = altoApp * k
-        // Márgenes del aparato: arriba para el llavero, abajo para los botones
-        val margenLado = 30.dp
-        val margenArriba = 40.dp
-        val margenAbajo = 90.dp
+        // Márgenes del aparato: arriba pulsadores, abajo d-pad y botones
+        val margenLado = 34.dp
+        val margenArriba = 120.dp
+        val margenAbajo = 110.dp
+        val anchoAparato = sw + margenLado * 2
+        val altoAparato = sh + margenArriba + margenAbajo
 
         Box(
             Modifier
@@ -68,48 +73,110 @@ fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
                 },
             contentAlignment = Alignment.Center
         ) {
-            // Cuerpo con forma de Tamagotchi: ovalado, llavero arriba y tres botones abajo
-            Canvas(
+            // Cuerpo tipo Game Boy (en vertical), como en la foto
+            Box(
                 Modifier
-                    .size(sw + margenLado * 2, sh + margenArriba + margenAbajo)
+                    .size(anchoAparato, altoAparato)
                     .graphicsLayer { alpha = cuerpo }
             ) {
-                val w = size.width
-                val h = size.height
-                // Llavero
-                drawCircle(
-                    color = Color(0xFFB0BEC5),
-                    radius = 12.dp.toPx(),
-                    center = Offset(w / 2f, 6.dp.toPx()),
-                    style = Stroke(width = 5.dp.toPx())
-                )
-                // Carcasa
-                drawRoundRect(
-                    color = Color(0xFFE85D75),
-                    cornerRadius = CornerRadius(w * 0.5f, h * 0.42f)
-                )
-                drawRoundRect(
-                    color = Color(0xFF9E2A4B),
-                    cornerRadius = CornerRadius(w * 0.5f, h * 0.42f),
-                    style = Stroke(width = 6.dp.toPx())
-                )
-                // Botones
-                val yBotones = h - 34.dp.toPx()
-                listOf(-26.dp, 0.dp, 26.dp).forEach { dx ->
-                    drawCircle(
-                        color = Color(0xFFFFE08A),
-                        radius = 9.dp.toPx(),
-                        center = Offset(w / 2f + dx.toPx(), yBotones)
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val a = margenArriba.toPx()
+                    val s = sh.toPx()
+                    val b = margenAbajo.toPx()
+                    val corner = 36.dp.toPx()
+                    // Carcasa morada
+                    drawRoundRect(
+                        color = Color(0xFFC8A2E8),
+                        cornerRadius = CornerRadius(corner, corner)
                     )
+                    drawRoundRect(
+                        color = Color(0xFF9A7AC4),
+                        cornerRadius = CornerRadius(corner, corner),
+                        style = Stroke(width = 3.dp.toPx())
+                    )
+                    // Marco de la pantalla
+                    drawRoundRect(
+                        color = Color(0xFF3F4A46),
+                        topLeft = Offset(margenLado.toPx() - 6.dp.toPx(), a - 6.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(sw.toPx() + 12.dp.toPx(), s + 12.dp.toPx()),
+                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                    )
+                    val blanco = Color(0xFFEDE3F8)
+                    // Pulsadores superiores (S/P, MUSIC y RESET ON/OFF)
+                    listOf(20.dp.toPx(), 54.dp.toPx(), w - 74.dp.toPx(), w - 44.dp.toPx()).forEach { x ->
+                        drawRoundRect(
+                            color = blanco,
+                            topLeft = Offset(x, 16.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(26.dp.toPx(), 9.dp.toPx()),
+                            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                        )
+                    }
+                    // Cruceta (d-pad)
+                    val cxD = w * 0.27f
+                    val cyD = a + s + b * 0.45f
+                    drawRoundRect(
+                        color = blanco,
+                        topLeft = Offset(cxD - 17.dp.toPx(), cyD - 6.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(34.dp.toPx(), 12.dp.toPx()),
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = blanco,
+                        topLeft = Offset(cxD - 6.dp.toPx(), cyD - 17.dp.toPx()),
+                        size = androidx.compose.ui.geometry.Size(12.dp.toPx(), 34.dp.toPx()),
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                    )
+                    // Botones A/B (2 x 2)
+                    val cxB = w * 0.73f
+                    listOf(-14.dp, 14.dp).forEach { dx ->
+                        listOf(-12.dp, 12.dp).forEach { dy ->
+                            drawCircle(
+                                color = blanco,
+                                radius = 9.dp.toPx(),
+                                center = Offset(cxB + dx.toPx(), cyD + dy.toPx())
+                            )
+                        }
+                    }
                 }
+                Text(
+                    "S/P",
+                    fontSize = 5.sp,
+                    color = Color(0xFF7A5CA0),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = 22.dp, y = 27.dp)
+                )
+                Text(
+                    "MUSIC",
+                    fontSize = 5.sp,
+                    color = Color(0xFF7A5CA0),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = 52.dp, y = 27.dp)
+                )
+                Text(
+                    "RESET ON/OFF",
+                    fontSize = 5.sp,
+                    color = Color(0xFF7A5CA0),
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-30).dp, y = 27.dp)
+                )
+                Text(
+                    "ROTATE",
+                    fontSize = 5.sp,
+                    color = Color(0xFF7A5CA0),
+                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-30).dp, y = (-16).dp)
+                )
+                Text(
+                    "MINI GAME",
+                    fontSize = 8.sp,
+                    color = Color(0xFF7A5CA0),
+                    modifier = Modifier.align(Alignment.BottomStart).offset(x = 30.dp, y = (-10).dp)
+                )
             }
 
-            // Pantalla: muestra el juego reducido y recortado
+            // Pantalla: muestra el juego (la mascota que se está cuidando), reducido y recortado
             Box(
                 Modifier
                     .size(sw, sh)
-                    .offset(y = -(margenAbajo - margenArriba) / 2)
-                    .clip(RoundedCornerShape(14.dp))
+                    .offset(y = (margenArriba - margenAbajo) / 2)
+                    .clip(RoundedCornerShape(6.dp))
                     .background(Color(0xFF1B1F23))
                     .clipToBounds()
             ) {

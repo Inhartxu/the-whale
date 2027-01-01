@@ -185,7 +185,7 @@ class Pet(
     }
 }
 
-enum class Comida(val nombre: String, val emoji: String) {
+enum class Comida(val nombre: String, val emoji: String, val precio: Int = 1) {
     MANZANA("Manzana", "🍎"),
     PLATANO("Plátano", "🍌"),
     PIZZA("Pizza", "🍕"),
@@ -340,10 +340,11 @@ class Juego(private val prefs: SharedPreferences?) {
 
     // Cada unidad cuesta 1 moneda
     fun comprar(c: Comida, cantidad: Int) {
-        if (monedas >= cantidad) {
-            monedas -= cantidad
+        if (monedas >= c.precio * cantidad) {
+            val coste = c.precio * cantidad
+            monedas -= coste
             inventario[c] = (inventario[c] ?: 0) + cantidad
-            avisar("Has comprado $cantidad ${c.emoji}")
+            avisar("Has comprado $cantidad ${c.emoji} por $coste 🪙")
         } else {
             avisar("No tienes monedas suficientes.")
         }

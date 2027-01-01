@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -192,8 +193,8 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                 etapa = p.etapa(),
                 animo = animo,
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(220.dp)
+                    .align(if (tumbado) BiasAlignment(0.6f, 0.32f) else Alignment.Center)
+                    .size(if (tumbado) 130.dp else 220.dp)
                     .offset(x = dx.dp, y = dy.dp)
                     .graphicsLayer { rotationZ = if (tumbado) 90f else 0f }
                     .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
@@ -202,10 +203,8 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
             if (p.habitacion == Habitacion.COCINA) {
                 Column(
                     Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 12.dp)
-                        .offset(y = (-40).dp)
-                        .size(width = 76.dp, height = 104.dp)
+                        .align(BiasAlignment(0.86f, 0.3f))
+                        .size(width = 70.dp, height = 96.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(Color(0xFFE3F2FD))
                         .clickable { verNevera = true },
