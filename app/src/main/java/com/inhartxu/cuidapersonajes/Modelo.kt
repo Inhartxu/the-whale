@@ -117,20 +117,22 @@ class Pet(
         } else {
             edadMin += min * f
         }
+        // Sucio del todo (limpieza 0): todo baja el doble de rápido, para obligar a ducharlo
+        val prisa = if (limpieza <= 0.0) 2.0 else 1.0
         if (dormido) {
             energia = cl(energia + 4 * min)
-            saciedad = cl(saciedad - 0.5 * min)
-            felicidad = cl(felicidad - 0.3 * min)
+            saciedad = cl(saciedad - 0.5 * prisa * min)
+            felicidad = cl(felicidad - 0.3 * prisa * min)
             limpieza = cl(limpieza - 0.3 * min)
         } else {
-            saciedad = cl(saciedad - 1.2 * min)
-            felicidad = cl(felicidad - 0.8 * min)
-            energia = cl(energia - 0.6 * min)
+            saciedad = cl(saciedad - 1.2 * prisa * min)
+            felicidad = cl(felicidad - 0.8 * prisa * min)
+            energia = cl(energia - 0.6 * prisa * min)
             limpieza = cl(limpieza - 0.7 * min)
         }
         val descuidado = saciedad < 20 || limpieza < 20 || energia < 10
         if (descuidado) {
-            salud = cl(salud - 1.5 * min)
+            salud = cl(salud - 1.5 * prisa * min)
         } else if (saciedad > 50 && limpieza > 50 && energia > 30) {
             salud = cl(salud + 0.3 * min)
         }

@@ -26,13 +26,7 @@ import kotlinx.coroutines.launch
 // Comprueba al abrir la app si hay una versión nueva y, si la hay, la muestra con sus cambios.
 @Composable
 fun UpdateCheck() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var release by remember { mutableStateOf<ReleaseInfo?>(null) }
-    var ocupado by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    // Progreso de la descarga: de 0 a 1, o -1 si aún no se sabe.
-    var progreso by remember { mutableStateOf(-1f) }
 
     // Si no hay conexión o GitHub no responde, simplemente no mostramos nada.
     LaunchedEffect(Unit) {
@@ -44,49 +38,126 @@ fun UpdateCheck() {
     }
 
     release?.let { info ->
+        DialogoInstalar(info, onCerrar = { release = null })
+    }
+}
+
+// Se abre desde Ajustes: busca de nuevo y dice si hay versión nueva o si ya está al día.
+@Composable
+fun BuscarActualizacion(onCerrar: () -> Unit) {
+    var buscando by remember { mutableStateOf(true) }
+    var release by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var mensaje by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        try {
+            val r = Updater.checkForUpdate()
+            if (r != null) {
+                release = r
+            } else {
+                mensaje = "Ya tienes la última versión (${BuildConfig.VERSION_NAME})."
+            }
+        } catch (e: Exception) {
+            mensaje = "No se pudo comprobar. Revisa la conexión a internet."
+        }
+        buscando = false
+    }
+
+    if (buscando) {
         AlertDialog(
-            onDismissRequest = { if (!ocupado) release = null },
-            title = { Text("Nueva versión ${info.version}") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("Qué cambia:", style = MaterialTheme.typography.titleSmall)
-                    Text(info.notes, modifier = Modifier.padding(top = 4.dp))
-                    error?.let { Text("Error: $it") }
-                    if (ocupado) {
-                        val marco = Modifier.fillMaxWidth().padding(top = 12.dp)
-                        if (progreso >= 0f) {
-                            LinearProgressIndicator(progress = { progreso }, modifier = marco)
-                        } else {
-                            LinearProgressIndicator(modifier = marco)
+            onDismissRequest = onCerrar,
+            title = { Text("Buscando actualizaciones") },
+            text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = onCerrar) { Text("Cancelar") } }
+        )
+    }
+
+    release?.let { info -> DialogoInstalar(info, onCerrar = onCerrar) }
+
+    mensaje?.let { texto ->
+        AlertDialog(
+            onDismissRequest = onCerrar,
+            title = { Text("Actualizaciones") },
+            text = { Text(texto) },
+            confirmButton = { TextButton(onClick = onCerrar) { Text("Aceptar") } }
+        )
+    }
+}
+
+// Menú de ajustes. De momento solo tiene el comprobador de actualizaciones.
+@Composable
+fun AjustesDialogo(onCerrar: () -> Unit, onBuscarActualizaciones: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        title = { Text("Ajustes") },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                TextButton(onClick = onBuscarActualizaciones) {
+                    Text("Buscar actualizaciones")
+                }
+                Text(
+                    "Versión instalada: ${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onCerrar) { Text("Cerrar") } }
+    )
+}
+
+@Composable
+private fun DialogoInstalar(info: ReleaseInfo, onCerrar: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var ocupado by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    // Progreso de la descarga: de 0 a 1, o -1 si aún no se sabe.
+    var progreso by remember { mutableStateOf(-1f) }
+
+    AlertDialog(
+        onDismissRequest = { if (!ocupado) onCerrar() },
+        title = { Text("Nueva versión ${info.version}") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Qué cambia:", style = MaterialTheme.typography.titleSmall)
+                Text(info.notes, modifier = Modifier.padding(top = 4.dp))
+                error?.let { Text("Error: $it") }
+                if (ocupado) {
+                    val marco = Modifier.fillMaxWidth().padding(top = 12.dp)
+                    if (progreso >= 0f) {
+                        LinearProgressIndicator(progress = { progreso }, modifier = marco)
+                    } else {
+                        LinearProgressIndicator(modifier = marco)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !ocupado,
+                onClick = {
+                    ocupado = true
+                    error = null
+                    progreso = -1f
+                    scope.launch {
+                        try {
+                            Updater.downloadAndInstall(context, info) { p ->
+                                scope.launch { progreso = p }
+                            }
+                            onCerrar()
+                        } catch (e: Exception) {
+                            error = e.message ?: "Fallo desconocido"
+                        } finally {
+                            ocupado = false
                         }
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    enabled = !ocupado,
-                    onClick = {
-                        ocupado = true
-                        error = null
-                        progreso = -1f
-                        scope.launch {
-                            try {
-                                Updater.downloadAndInstall(context, info) { p ->
-                                    scope.launch { progreso = p }
-                                }
-                                release = null
-                            } catch (e: Exception) {
-                                error = e.message ?: "Fallo desconocido"
-                            } finally {
-                                ocupado = false
-                            }
-                        }
-                    }
-                ) { Text("Instalar") }
-            },
-            dismissButton = {
-                TextButton(enabled = !ocupado, onClick = { release = null }) { Text("Más tarde") }
-            }
-        )
-    }
+            ) { Text("Instalar") }
+        },
+        dismissButton = {
+            TextButton(enabled = !ocupado, onClick = onCerrar) { Text("Más tarde") }
+        }
+    )
 }

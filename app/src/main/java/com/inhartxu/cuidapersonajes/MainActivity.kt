@@ -104,7 +104,22 @@ fun Pantalla(juego: Juego) {
 
     var verAdopcion by remember { mutableStateOf(juego.pets.isEmpty()) }
     var verQuitar by remember { mutableStateOf(false) }
+    var verAjustes by remember { mutableStateOf(false) }
+    var buscarActualizaciones by remember { mutableStateOf(false) }
     val p = juego.actual
+
+    if (verAjustes) {
+        AjustesDialogo(
+            onCerrar = { verAjustes = false },
+            onBuscarActualizaciones = {
+                verAjustes = false
+                buscarActualizaciones = true
+            }
+        )
+    }
+    if (buscarActualizaciones) {
+        BuscarActualizacion(onCerrar = { buscarActualizaciones = false })
+    }
 
     Scaffold { relleno ->
         Column(
@@ -116,6 +131,9 @@ fun Pantalla(juego: Juego) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { verAjustes = true }) { Text("⚙ Ajustes") }
+            }
             Text("Cuida a tu personaje", style = MaterialTheme.typography.headlineSmall)
 
             // Pestañas con los personajes
