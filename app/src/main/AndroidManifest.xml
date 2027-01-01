@@ -7,7 +7,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
-        android:label="Cuida a tu personaje"
+        android:label="The Whale"
+        android:icon="@drawable/ic_pato"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 

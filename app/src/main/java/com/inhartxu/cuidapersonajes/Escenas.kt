@@ -19,6 +19,7 @@ fun FondoHabitacion(habitacion: Habitacion, modifier: Modifier = Modifier) {
 
 private fun imagenFondo(habitacion: Habitacion): Int = when (habitacion) {
     Habitacion.SALON -> R.drawable.fondo_salon
+    Habitacion.PARQUE -> R.drawable.fondo_parque
     Habitacion.COCINA -> R.drawable.fondo_cocina
     Habitacion.BANO -> R.drawable.fondo_bano
     Habitacion.DORMITORIO -> R.drawable.fondo_dormitorio

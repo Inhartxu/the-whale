@@ -33,6 +33,7 @@ enum class Animo { NORMAL, FELIZ, TRISTE, ENFERMO, DORMIDO, MUERTO }
 // Habitaciones de la casa. Cada cuidado se hace en su sitio, como en Tom 2.
 enum class Habitacion(val nombre: String, val destino: String, val emoji: String) {
     SALON("Salón", "el salón", "🛋️"),
+    PARQUE("Parque", "el parque", "🛝"),
     COCINA("Cocina", "la cocina", "🍳"),
     BANO("Baño", "el baño", "🚿"),
     DORMITORIO("Dormitorio", "el dormitorio", "🛏️")
@@ -120,21 +121,19 @@ class Pet(
         // Sucio del todo (limpieza 0): todo baja el doble de rápido, para obligar a ducharlo
         val prisa = if (limpieza <= 0.0) 2.0 else 1.0
         if (dormido) {
+            // Durmiendo: solo recupera energía; hambre, felicidad, limpieza y salud quedan congeladas
             energia = cl(energia + 4 * min)
-            saciedad = cl(saciedad - 0.5 * prisa * min)
-            felicidad = cl(felicidad - 0.3 * prisa * min)
-            limpieza = cl(limpieza - 0.3 * min)
         } else {
             saciedad = cl(saciedad - 1.2 * prisa * min)
             felicidad = cl(felicidad - 0.8 * prisa * min)
             energia = cl(energia - 0.6 * prisa * min)
             limpieza = cl(limpieza - 0.7 * min)
-        }
-        val descuidado = saciedad < 20 || limpieza < 20 || energia < 10
-        if (descuidado) {
-            salud = cl(salud - 1.5 * prisa * min)
-        } else if (saciedad > 50 && limpieza > 50 && energia > 30) {
-            salud = cl(salud + 0.3 * min)
+            val descuidado = saciedad < 20 || limpieza < 20 || energia < 10
+            if (descuidado) {
+                salud = cl(salud - 1.5 * prisa * min)
+            } else if (saciedad > 50 && limpieza > 50 && energia > 30) {
+                salud = cl(salud + 0.3 * min)
+            }
         }
         if (salud <= 0.0) {
             salud = 0.0
@@ -297,7 +296,7 @@ class Juego(private val prefs: SharedPreferences?) {
     }
 
     fun jugar() = accion { p ->
-        if (exige(p, Habitacion.SALON)) {
+        if (exige(p, Habitacion.PARQUE)) {
             when {
                 p.dormido -> avisar("Está durmiendo. Despiértalo primero.")
                 p.energia < 15 -> avisar("Está muy cansado. Mejor que duerma.")

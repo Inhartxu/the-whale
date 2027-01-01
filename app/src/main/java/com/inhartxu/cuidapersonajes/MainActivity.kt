@@ -234,7 +234,8 @@ fun Pantalla(juego: Juego) {
                 Habitacion.COCINA -> "🍎 Comer" to { juego.comer() }
                 Habitacion.BANO -> "🚿 Ducha" to { juego.limpiar() }
                 Habitacion.DORMITORIO -> (if (p.dormido) "☀️ Despertar" else "😴 Dormir") to { juego.dormirODespertar() }
-                Habitacion.SALON -> "🎾 Jugar" to { juego.jugar() }
+                Habitacion.PARQUE -> "🎾 Jugar" to { juego.jugar() }
+                Habitacion.SALON -> "🛋️ Mimar" to { juego.mimar() }
             }
             Column(
                 Modifier
@@ -295,6 +296,7 @@ fun Pantalla(juego: Juego) {
 private fun valorDe(p: Pet, h: Habitacion): Double = when (h) {
     Habitacion.COCINA -> p.saciedad
     Habitacion.SALON -> p.felicidad
+    Habitacion.PARQUE -> p.felicidad
     Habitacion.BANO -> p.limpieza
     Habitacion.DORMITORIO -> p.energia
 }
@@ -305,7 +307,7 @@ fun BotonHabitacion(habitacion: Habitacion, valor: Double, seleccionada: Boolean
     val marco = if (seleccionada) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier
     Box(
         Modifier
-            .size(70.dp)
+            .size(62.dp)
             .then(marco)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f))
