@@ -61,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -231,6 +232,27 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                     val origenX = (maxWidth - lado) / 2
                     val origenY = (maxHeight - lado) / 2
                     val tam = 96.dp
+                    val zzz by rememberInfiniteTransition(label = "zzz").animateFloat(
+                        initialValue = 0f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(tween(2000, easing = LinearEasing)),
+                        label = "zzz"
+                    )
+                    // Letras "z" que suben desde la cabeza del personaje dormido
+                    listOf(0f, 1f / 3f, 2f / 3f).forEachIndexed { i, desfase ->
+                        val fase = (zzz + desfase) % 1f
+                        Text(
+                            "z",
+                            fontSize = (16 + i * 6).sp,
+                            color = Color(0xFF5B8DB8),
+                            modifier = Modifier
+                                .offset(
+                                    x = origenX + lado * 0.774f + (fase * 24).dp,
+                                    y = origenY + lado * 0.83f - 70.dp - (fase * 50).dp
+                                )
+                                .graphicsLayer { alpha = 1f - fase }
+                        )
+                    }
                     Criatura(
                         especie = p.especie,
                         etapa = p.etapa(),
@@ -317,8 +339,13 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                 .padding(top = 28.dp, start = 8.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onCasas) { Text("🏠 Casas") }
+                // Quitar el personaje activo (antes pide confirmación)
+                Button(
+                    onClick = { verQuitar = true },
+                    enabled = juego.pets.isNotEmpty()
+                ) { Text("➖") }
                 Button(onClick = {
                     if (juego.pets.size >= MAX_PERSONAJES) {
                         juego.avisar("Ya tienes $MAX_PERSONAJES personajes. Quita uno para adoptar otro.")
@@ -349,7 +376,8 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                     Surface(
                         Modifier.clickable { verInfo = false },
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                        color = Color(0xCC1B1F23),
+                        contentColor = Color.White
                     ) {
                         Column(Modifier.padding(8.dp)) {
                             Text(
@@ -374,7 +402,8 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                     Surface(
                         Modifier.clickable { verInfo = true },
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                        color = Color(0xCC1B1F23),
+                        contentColor = Color.White
                     ) {
                         Text(
                             p.nombre,
@@ -471,8 +500,8 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     if (verQuitar && p != null) {
         AlertDialog(
             onDismissRequest = { verQuitar = false },
-            title = { Text("¿Quitar a ${p.nombre}?") },
-            text = { Text("Se borrará para siempre.") },
+            title = { Text("¿Estás seguro?") },
+            text = { Text("Se quitará a ${p.nombre} para siempre.") },
             confirmButton = {
                 TextButton(onClick = {
                     juego.quitar()
