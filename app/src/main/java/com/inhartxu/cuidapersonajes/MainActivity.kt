@@ -159,6 +159,7 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     var verInfo by remember { mutableStateOf(true) }
     var verNevera by remember { mutableStateOf(false) }
     var verClinica by remember { mutableStateOf(false) }
+    var verCiudad by remember { mutableStateOf(false) }
     // Ducha en pantalla completa (15 segundos)
     var duchando by remember { mutableStateOf(false) }
     // Caja sorpresa: especie que sale al abrirla
@@ -187,7 +188,7 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             ahoraTick = System.currentTimeMillis()
-            if (juego.cajaLista() && juego.grietaHasta == 0L) juego.empezarGrieta()
+            if (juego.cajaLista()) juego.empezarHuevo()
             delay(1000)
         }
     }
@@ -197,11 +198,11 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     LaunchedEffect(dormidoAhora) {
         if (dormidoAhora) fundidoDormir.animateTo(1f, tween(15_000)) else fundidoDormir.snapTo(0f)
     }
-    // La grieta se abre cuando llega a cero
-    LaunchedEffect(juego.grietaHasta) {
-        if (juego.grietaHasta > 0L) {
-            delay((juego.grietaHasta - System.currentTimeMillis()).coerceAtLeast(0L))
-            if (juego.grietaHasta > 0L && abriendo == null) abriendo = Especie.entries.random()
+    // El huevo eclosiona 3 horas después de aparecer (una grieta por hora)
+    LaunchedEffect(juego.huevoCaja) {
+        if (juego.huevoCaja > 0L) {
+            delay((juego.huevoCaja + 3 * 3600_000L - System.currentTimeMillis()).coerceAtLeast(0L))
+            if (juego.huevoCaja > 0L && abriendo == null) abriendo = Especie.entries.random()
         }
     }
     // Mientras duerme en la cama: ya y cada minuto, energía al máximo y un ronquido
@@ -369,6 +370,8 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                 .padding(top = 28.dp, start = 8.dp, end = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // Botón para ir a la ciudad: supermercado y clínica
+            Button(onClick = { verCiudad = true }, modifier = Modifier.fillMaxWidth()) { Text("🏙️ Ciudad") }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onCasas) { Text("🏠 Casas") }
                 // Quitar el personaje activo (antes pide confirmación)
@@ -502,21 +505,29 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
             }
         }
         // Grieta del huevo: cada hora aparece; al llegar a cero el huevo se abre con el personaje
-        if (p != null && ahoraTick >= juego.proximaCaja && abriendo == null && juego.pets.size < MAX_PERSONAJES) {
-            val falta = ((juego.grietaHasta - ahoraTick).coerceAtLeast(0L)) / 1000
-            Button(
-                onClick = {},
+        if (p != null && juego.huevoCaja > 0L && abriendo == null && juego.pets.size < MAX_PERSONAJES) {
+            val cuantas = ((ahoraTick - juego.huevoCaja) / 3600_000L).toInt().coerceIn(0, 3)
+            HuevoGrietas(
+                cuantas = cuantas,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 12.dp)
-            ) { Text("🥚 Grieta %02d:%02d".format(falta / 60, falta % 60)) }
+                    .size(90.dp)
+            )
         }
         // Apertura de la caja: el personaje sale girando y se adopta
         abriendo?.let { esp ->
-            AperturaCaja(esp) {
-                juego.adoptar(esp, esp.nombre)
-                juego.gastarCaja()
-                abriendo = null
+            var cascaronRoto by remember { mutableStateOf(false) }
+            if (!cascaronRoto) {
+                // Primero se rompe el cascarón...
+                EclosionCascaron { cascaronRoto = true }
+            } else {
+                // ...y después sale el personaje
+                AperturaCaja(esp) {
+                    juego.adoptar(esp, esp.nombre)
+                    juego.gastarCaja()
+                    abriendo = null
+                }
             }
         }
         // Ducha: pantalla completa por encima de todo
@@ -528,7 +539,14 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
         }
     }
 
-    // Supermercado y clínica: pantallas completas por encima de todo
+    // Ciudad, supermercado y clínica: pantallas completas por encima de todo
+    if (verCiudad) {
+        Ciudad(
+            onVolver = { verCiudad = false },
+            onSupermercado = { verCiudad = false; verNevera = true },
+            onClinica = { verCiudad = false; verClinica = true }
+        )
+    }
     if (verNevera) {
         Supermercado(juego) { verNevera = false }
     }

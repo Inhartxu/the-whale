@@ -234,8 +234,8 @@ class Juego(private val prefs: SharedPreferences?) {
     var monedas by mutableIntStateOf(0)
     // Caja sorpresa: aparece cada hora; este es el momento en que estará lista
     var proximaCaja by mutableLongStateOf(System.currentTimeMillis() + 3600_000L)
-    // Grieta del huevo: momento en que se abre (0 = no hay grieta activa)
-    var grietaHasta by mutableLongStateOf(0L)
+    // Huevo de la caja: momento en que apareció (0 = no hay huevo). Cada hora le sale una grieta
+    var huevoCaja by mutableLongStateOf(0L)
     // Último bocado: se usa para animar al personaje comiendo
     var bocadoComida by mutableStateOf<Comida?>(null)
     var bocadoId by mutableIntStateOf(0)
@@ -265,7 +265,7 @@ class Juego(private val prefs: SharedPreferences?) {
             ultimo = obj.optLong("ultimo", ultimo)
             monedas = obj.optInt("monedas", 0)
             proximaCaja = obj.optLong("proximaCaja", System.currentTimeMillis() + 3600_000L)
-            grietaHasta = obj.optLong("grietaHasta", 0L)
+            huevoCaja = obj.optLong("huevoCaja", 0L)
             obj.optJSONObject("comidas")?.let { o ->
                 Comida.entries.forEach { c -> if (o.has(c.name)) inventario[c] = o.optInt(c.name, 0) }
             }
@@ -283,7 +283,7 @@ class Juego(private val prefs: SharedPreferences?) {
             .put("ultimo", ultimo)
             .put("monedas", monedas)
             .put("proximaCaja", proximaCaja)
-            .put("grietaHasta", grietaHasta)
+            .put("huevoCaja", huevoCaja)
             .put("comidas", JSONObject().also { j -> Comida.entries.forEach { c -> j.put(c.name, inventario[c] ?: 0) } })
         prefs?.edit()?.putString(CLAVE_GUARDADO, obj.toString())?.apply()
     }
@@ -451,12 +451,8 @@ class Juego(private val prefs: SharedPreferences?) {
             p.dormido = false
             avisar("${p.nombre} se despierta.")
         } else if (exige(p, Habitacion.DORMITORIO)) {
-            if (p.energia >= 95) {
-                avisar("No tiene sueño ahora.")
-            } else {
-                p.dormido = true
-                avisar("Buenas noches... 😴")
-            }
+            p.dormido = true
+            avisar("Buenas noches... 😴")
         }
     }
 
@@ -489,10 +485,10 @@ class Juego(private val prefs: SharedPreferences?) {
 
     fun cajaLista(): Boolean = System.currentTimeMillis() >= proximaCaja
 
-    // La grieta se abre 5 minutos después de aparecer
-    fun empezarGrieta() {
-        if (grietaHasta == 0L) {
-            grietaHasta = System.currentTimeMillis() + 5 * 60_000L
+    // Aparece el huevo cuando toca la hora
+    fun empezarHuevo() {
+        if (huevoCaja == 0L && cajaLista()) {
+            huevoCaja = System.currentTimeMillis()
             guardar()
         }
     }
@@ -544,7 +540,7 @@ class Juego(private val prefs: SharedPreferences?) {
     // Tras abrir la caja, la siguiente aparece dentro de una hora
     fun gastarCaja() {
         proximaCaja = System.currentTimeMillis() + 3600_000L
-        grietaHasta = 0L
+        huevoCaja = 0L
         guardar()
     }
 
