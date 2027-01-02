@@ -4,7 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
@@ -20,7 +23,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 // Un bocado: la comida sale de la mano del personaje, sube a la boca, se encoge y dice "am"
 @Composable
@@ -47,7 +53,22 @@ fun BocadoAnimado(comida: Comida, area: Rect) {
     val alfa = 1f - desaparece
     val am = ((p - 0.5f) / 0.15f).coerceIn(0f, 1f) * (1f - ((p - 0.8f) / 0.2f).coerceIn(0f, 1f))
 
+    // Boca: se abre y cierra tres veces (tres mordiscos)
+    val abierta = if (p in 0.3f..0.75f) abs(sin(PI * 3 * ((p - 0.3f) / 0.45f))).toFloat() else 0f
+
     Box(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier
+                .offset { IntOffset((boca.x - 22.dp.toPx()).roundToInt(), (boca.y - 12.dp.toPx()).roundToInt()) }
+                .size(44.dp, 26.dp)
+        ) {
+            val h = size.height * abierta
+            drawOval(
+                color = Color(0xFF3E2723),
+                topLeft = Offset(0f, (size.height - h) / 2f),
+                size = Size(size.width, h)
+            )
+        }
         Text(
             comida.emoji,
             fontSize = 40.sp,

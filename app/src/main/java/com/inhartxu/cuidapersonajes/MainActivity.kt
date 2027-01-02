@@ -60,6 +60,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -163,6 +165,16 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     var ultimoMimo by remember { mutableLongStateOf(0L) }
     var contadorCorazones by remember { mutableIntStateOf(0) }
     val areaActual by rememberUpdatedState(areaPersonaje)
+    // Mordiscos del personaje al comer
+    val mordida = remember { Animatable(0f) }
+    LaunchedEffect(juego.bocadoId) {
+        if (juego.bocadoId > 0) {
+            repeat(3) {
+                mordida.animateTo(1f, tween(110))
+                mordida.animateTo(0f, tween(140))
+            }
+        }
+    }
     val p = juego.actual
     val contexto = LocalContext.current
     val actividad = contexto as? Activity
@@ -239,6 +251,12 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                         .align(Alignment.Center)
                         .size(220.dp)
                         .offset(x = dx.dp, y = dy.dp)
+                        .graphicsLayer {
+                            val m = mordida.value
+                            scaleX = 1f + 0.22f * m
+                            scaleY = 1f - 0.3f * m
+                            rotationZ = 10f * m
+                        }
                         .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
                         .then(
                             if (p.habitacion == Habitacion.SALON) {

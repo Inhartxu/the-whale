@@ -1,13 +1,13 @@
 package com.inhartxu.cuidapersonajes
 
+import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -20,21 +20,25 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import kotlin.random.Random
 
-// Pantalla de ducha: la imagen ocupa toda la pantalla, el gato se balancea bajo el agua
+// Pantalla de ducha: la foto ocupa toda la pantalla, cae agua encima, suena "jus, jus, jus"
 // y una barra se llena en 15 segundos. Al terminar, llama a onTerminar.
 @Composable
 fun DuchaPantalla(onTerminar: () -> Unit) {
@@ -44,25 +48,26 @@ fun DuchaPantalla(onTerminar: () -> Unit) {
         onTerminar()
     }
 
-    val transicion = rememberInfiniteTransition(label = "ducha")
-    val balanceo by transicion.animateFloat(
-        initialValue = -3f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "balanceo"
+    // Sonido en bucle durante toda la ducha
+    val contexto = LocalContext.current
+    DisposableEffect(Unit) {
+        val reproductor = MediaPlayer.create(contexto, R.raw.jus)
+        reproductor?.isLooping = true
+        reproductor?.start()
+        onDispose { reproductor?.release() }
+    }
+
+    // Gotas de agua que caen en bucle
+    val caida by rememberInfiniteTransition(label = "agua").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing)),
+        label = "caida"
     )
-    val aplastado by transicion.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.96f,
-        animationSpec = infiniteRepeatable(tween(260, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "aplastado"
-    )
-    val temblor by transicion.animateFloat(
-        initialValue = -3f,
-        targetValue = 3f,
-        animationSpec = infiniteRepeatable(tween(140, easing = LinearEasing), RepeatMode.Reverse),
-        label = "temblor"
-    )
+    val gotas = remember {
+        val azar = Random(7)
+        List(34) { Triple(azar.nextFloat(), azar.nextFloat(), 0.7f + azar.nextFloat() * 0.6f) }
+    }
 
     Box(
         Modifier
@@ -84,20 +89,21 @@ fun DuchaPantalla(onTerminar: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
-        // El gato se mueve desde los pies, como si se frotara bajo el agua
-        Image(
-            painter = painterResource(R.drawable.ducha_gato),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    rotationZ = balanceo
-                    scaleY = aplastado
-                    translationX = temblor
-                    transformOrigin = TransformOrigin(0.5f, 0.75f)
-                },
-            contentScale = ContentScale.Crop
-        )
+        // Agua cayendo
+        Canvas(Modifier.fillMaxSize()) {
+            gotas.forEach { (x, y0, velocidad) ->
+                val fase = (caida * velocidad + y0) % 1f
+                val yTop = fase * size.height
+                val px = x * size.width
+                drawLine(
+                    color = Color(0xFF7FD3F5).copy(alpha = 0.75f),
+                    start = Offset(px, yTop),
+                    end = Offset(px - 4.dp.toPx(), yTop + 46.dp.toPx()),
+                    strokeWidth = 3.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
