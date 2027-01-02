@@ -42,8 +42,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
 
-// Pantalla de ducha: la foto ocupa toda la pantalla, cae agua encima, suena "jus, jus, jus"
-// y una barra se llena en 25 segundos mientras el personaje tararea. Al terminar, llama a onTerminar.
+// Pantalla de ducha: la foto ocupa toda la pantalla, cae agua encima, suena una canción de 25 segundos
+// y una barra se llena en ese mismo tiempo mientras el personaje tararea. Al terminar, llama a onTerminar.
 @Composable
 fun DuchaPantalla(onTerminar: () -> Unit) {
     val progreso = remember { Animatable(0f) }
@@ -53,21 +53,12 @@ fun DuchaPantalla(onTerminar: () -> Unit) {
         onTerminar()
     }
 
-    // Sonido en bucle durante toda la ducha
+    // Canción que dura lo mismo que la ducha (25 segundos), sin repetirse
     val contexto = LocalContext.current
     DisposableEffect(Unit) {
-        val reproductor = MediaPlayer.create(contexto, R.raw.jus)
-        reproductor?.isLooping = true
-        reproductor?.start()
-        onDispose { reproductor?.release() }
-    }
-
-    // Tarareo en bucle durante la ducha
-    DisposableEffect(Unit) {
-        val tarareo = MediaPlayer.create(contexto, R.raw.tarareo)
-        tarareo?.isLooping = true
-        tarareo?.start()
-        onDispose { tarareo?.release() }
+        val cancion = MediaPlayer.create(contexto, R.raw.cancion_ducha)
+        cancion?.start()
+        onDispose { cancion?.release() }
     }
 
     // Notas musicales que suben desde la cabeza del personaje
@@ -108,7 +99,7 @@ fun DuchaPantalla(onTerminar: () -> Unit) {
             painter = painterResource(R.drawable.ducha_fondo),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
+            contentScale = ContentScale.Fit
         )
         // Agua cayendo
         Canvas(Modifier.fillMaxSize()) {

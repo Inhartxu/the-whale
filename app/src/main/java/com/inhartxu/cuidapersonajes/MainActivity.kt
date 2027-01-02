@@ -178,6 +178,20 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     }
     val p = juego.actual
     val contexto = LocalContext.current
+    // Mientras duerme en la cama: ya y cada minuto, energía al máximo y un ronquido
+    LaunchedEffect(p?.dormido, p?.habitacion) {
+        if (p != null && p.dormido && p.habitacion == Habitacion.DORMITORIO) {
+            while (true) {
+                p.energia = 100.0
+                juego.guardar()
+                val ronquido = android.media.MediaPlayer.create(contexto, R.raw.ronquidos)
+                ronquido?.setOnCompletionListener { it.release() }
+                ronquido?.start()
+                delay(60_000)
+                if (!p.dormido || p.habitacion != Habitacion.DORMITORIO) break
+            }
+        }
+    }
     val actividad = contexto as? Activity
 
     if (verAjustes) {

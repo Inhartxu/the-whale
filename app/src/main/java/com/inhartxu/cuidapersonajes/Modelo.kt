@@ -165,7 +165,7 @@ class Pet(
             muerto = true
             dormido = false
         }
-        if (dormido && energia >= 100.0) dormido = false
+        // Dormido: sigue durmiendo aunque tenga la energía al máximo (se despierta a mano)
     }
 
     fun toJson(): JSONObject = JSONObject()
