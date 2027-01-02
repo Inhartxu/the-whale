@@ -76,6 +76,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -157,6 +158,7 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     var buscarActualizaciones by remember { mutableStateOf(false) }
     var verInfo by remember { mutableStateOf(true) }
     var verNevera by remember { mutableStateOf(false) }
+    var verClinica by remember { mutableStateOf(false) }
     // Ducha en pantalla completa (15 segundos)
     var duchando by remember { mutableStateOf(false) }
     // Caja sorpresa: especie que sale al abrirla
@@ -180,6 +182,28 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     }
     val p = juego.actual
     val contexto = LocalContext.current
+    // Reloj de 1 s: cuentas atrás de revivir y de la grieta del huevo
+    var ahoraTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            ahoraTick = System.currentTimeMillis()
+            if (juego.cajaLista() && juego.grietaHasta == 0L) juego.empezarGrieta()
+            delay(1000)
+        }
+    }
+    // Al dormir, la pantalla se funde a la habitación en 15 segundos
+    val dormidoAhora = p != null && p.dormido && p.habitacion == Habitacion.DORMITORIO
+    val fundidoDormir = remember { Animatable(0f) }
+    LaunchedEffect(dormidoAhora) {
+        if (dormidoAhora) fundidoDormir.animateTo(1f, tween(15_000)) else fundidoDormir.snapTo(0f)
+    }
+    // La grieta se abre cuando llega a cero
+    LaunchedEffect(juego.grietaHasta) {
+        if (juego.grietaHasta > 0L) {
+            delay((juego.grietaHasta - System.currentTimeMillis()).coerceAtLeast(0L))
+            if (juego.grietaHasta > 0L && abriendo == null) abriendo = Especie.entries.random()
+        }
+    }
     // Mientras duerme en la cama: ya y cada minuto, energía al máximo y un ronquido
     LaunchedEffect(p?.dormido, p?.habitacion) {
         if (p != null && p.dormido && p.habitacion == Habitacion.DORMITORIO) {
@@ -223,9 +247,6 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     if (buscarActualizaciones) {
         BuscarActualizacion(onCerrar = { buscarActualizaciones = false })
     }
-    if (verNevera) {
-        NeveraDialogo(juego) { verNevera = false }
-    }
 
 
     // Pantalla completa: la habitación ocupa todo y los controles flotan encima
@@ -241,20 +262,21 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
             val dx = if (animo == Animo.TRISTE || animo == Animo.ENFERMO) (vaiven - 0.5f) * 8f else 0f
             val tumbado = p.dormido && p.habitacion == Habitacion.DORMITORIO
             if (tumbado) {
-                // Durmiendo en la cama: se coloca sobre el colchón azul de la imagen del dormitorio.
-                // La imagen ocupa un cuadrado del lado menor de la pantalla, centrado.
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val lado = if (maxWidth < maxHeight) maxWidth else maxHeight
-                    val origenX = (maxWidth - lado) / 2
-                    val origenY = (maxHeight - lado) / 2
-                    // Dibujo del gato durmiendo (con sus zzz) centrado sobre la cama
-                    val tam = 170.dp
+                // Durmiendo: toda la pantalla pasa a la habitación, con el gato en el centro
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = fundidoDormir.value }) {
+                    Image(
+                        painter = painterResource(R.drawable.habitacion_dormir),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                     Image(
                         painter = painterResource(R.drawable.gato_durmiendo),
                         contentDescription = "${p.nombre} durmiendo",
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .offset(x = origenX + lado * 0.774f - tam / 2, y = origenY + lado * 0.83f - tam / 2)
-                            .size(tam)
+                            .align(Alignment.Center)
+                            .size(260.dp)
                             .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
                     )
                 }
@@ -297,6 +319,20 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                         )
                 )
             }
+            // Cuenta atrás para revivir: al llegar a cero vuelve a estar normal
+            if (p.muerto && p.revivirA > 0L) {
+                val falta = ((p.revivirA - ahoraTick).coerceAtLeast(0L)) / 1000
+                Text(
+                    "Revive en %02d:%02d:%02d".format(falta / 3600, (falta % 3600) / 60, falta % 60),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .offset(y = 150.dp)
+                        .background(Color(0xCC1B1F23), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
             // Corazones de las caricias
             CapaCorazones(corazones)
             // Nevera: solo en la cocina
@@ -311,8 +347,8 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text("🧊", fontSize = 34.sp)
-                    Text("Nevera", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1B3A4B))
+                    Text("🛒", fontSize = 34.sp)
+                    Text("Supermercado", style = MaterialTheme.typography.labelMedium, color = Color(0xFF1B3A4B))
                 }
             }
         } else {
@@ -437,8 +473,12 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                             Text(principal.first)
                         }
                     }
-                    Button(onClick = { juego.medicina() }, enabled = vivo, modifier = Modifier.weight(1f)) {
-                        Text("💊 Medicina")
+                    Button(
+                        onClick = { if (p.habitacion == Habitacion.BANO) verClinica = true else juego.medicina() },
+                        enabled = vivo,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (p.habitacion == Habitacion.BANO) "🏥 Clínica" else "💊 Medicina")
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -461,14 +501,15 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                 BocadoAnimado(bocado, areaBocado)
             }
         }
-        // Caja sorpresa: cada hora aparece un regalo a la izquierda
-        if (p != null && juego.cajaLista() && abriendo == null && juego.pets.size < MAX_PERSONAJES) {
+        // Grieta del huevo: cada hora aparece; al llegar a cero el huevo se abre con el personaje
+        if (p != null && ahoraTick >= juego.proximaCaja && abriendo == null && juego.pets.size < MAX_PERSONAJES) {
+            val falta = ((juego.grietaHasta - ahoraTick).coerceAtLeast(0L)) / 1000
             Button(
-                onClick = { abriendo = Especie.entries.random() },
+                onClick = {},
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 12.dp)
-            ) { Text("🎁", fontSize = 22.sp) }
+            ) { Text("🥚 Grieta %02d:%02d".format(falta / 60, falta % 60)) }
         }
         // Apertura de la caja: el personaje sale girando y se adopta
         abriendo?.let { esp ->
@@ -485,6 +526,14 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                 duchando = false
             }
         }
+    }
+
+    // Supermercado y clínica: pantallas completas por encima de todo
+    if (verNevera) {
+        Supermercado(juego) { verNevera = false }
+    }
+    if (verClinica) {
+        Clinica(juego) { verClinica = false }
     }
 
     if (verAdopcion) {

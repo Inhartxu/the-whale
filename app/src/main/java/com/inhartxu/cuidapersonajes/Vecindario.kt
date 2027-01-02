@@ -7,26 +7,19 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,39 +31,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private const val CASAS_POR_PAGINA = 3
+// Dos casas por página, más grandes. Las flechas dan la vuelta (bucle): de la última vuelve a la primera.
+private const val CASAS_POR_PAGINA = 2
+private val TAM_CASA = 150.dp
 
-// Vecindario: tres casas por página, apoyadas en la hierba. Las flechas deslizan a la página siguiente.
 @Composable
 fun Vecindario(juego: Juego, onVolver: () -> Unit) {
     var pagina by remember { mutableIntStateOf(0) }
     var adoptando by remember { mutableIntStateOf(-1) }
     val paginas = (MAX_PERSONAJES + CASAS_POR_PAGINA - 1) / CASAS_POR_PAGINA
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFFBDE7FF), Color(0xFFEFFAFF))))
-    ) {
-        // Casas apoyadas justo en la línea de la hierba (la base se funde con el pasto)
+    Box(Modifier.fillMaxSize()) {
+        // Cielo de fondo
+        Image(
+            painter = painterResource(R.drawable.cielo),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Suelo y pasto: cuadrado en la parte de abajo. La línea de tierra está al 56 % de su altura
+            // Suelo y pasto: cuadrado abajo. La línea de tierra está al 56 % de su altura
             val lado = minOf(maxWidth, maxHeight)
             Image(
                 painter = painterResource(R.drawable.suelo_pasto),
                 contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .size(lado),
+                modifier = Modifier.align(Alignment.BottomCenter).size(lado),
                 contentScale = ContentScale.FillBounds
             )
             AnimatedContent(
@@ -114,27 +109,27 @@ fun Vecindario(juego: Juego, onVolver: () -> Unit) {
                     }
                 }
             }
-        }
 
-        // Flechas de página sobre la hierba
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(
-                onClick = { pagina = (pagina - 1).coerceAtLeast(0) },
-                enabled = pagina > 0,
-                modifier = Modifier.width(44.dp)
-            ) { Text("◀", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = { pagina = (pagina + 1).coerceAtMost(paginas - 1) },
-                enabled = pagina < paginas - 1,
-                modifier = Modifier.width(44.dp)
-            ) { Text("▶", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
+            // Flechas con bucle, sobre la hierba
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = { pagina = (pagina - 1 + paginas) % paginas },
+                    modifier = Modifier.width(44.dp)
+                ) { Text("◀", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
+                Spacer(Modifier.weight(1f))
+                Text("${pagina + 1} / $paginas", color = Color(0xFF1B3A4B))
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    onClick = { pagina = (pagina + 1) % paginas },
+                    modifier = Modifier.width(44.dp)
+                ) { Text("▶", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
+            }
         }
 
         // Cabecera
@@ -173,11 +168,11 @@ private fun Casa(pet: Pet?, indice: Int, onClick: () -> Unit) {
 
     Column(
         Modifier
-            .width(120.dp)
+            .width(TAM_CASA)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(120.dp), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.size(TAM_CASA), contentAlignment = Alignment.BottomCenter) {
             Image(
                 painter = painterResource(casas[indice % casas.size]),
                 contentDescription = null,
@@ -187,14 +182,12 @@ private fun Casa(pet: Pet?, indice: Int, onClick: () -> Unit) {
                 contentScale = ContentScale.Fit
             )
             if (pet != null) {
-                // El personaje se asoma delante de la casa
+                // Una mascota por casa: se asoma delante de la puerta
                 Criatura(
                     especie = pet.especie,
                     etapa = pet.etapa(),
                     animo = pet.animo(),
-                    modifier = Modifier
-                        .padding(bottom = 4.dp)
-                        .size(38.dp)
+                    modifier = Modifier.padding(bottom = 4.dp).size(46.dp)
                 )
             }
         }

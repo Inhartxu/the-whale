@@ -216,7 +216,15 @@ enum class Comida(val nombre: String, val emoji: String, val precio: Int = 1) {
     ZANAHORIA("Zanahoria", "🥕"),
     SUSHI("Sushi", "🍣"),
     TORTITAS("Tortitas", "🥞"),
-    DONUT("Donut", "🍩")
+    DONUT("Donut", "🍩"),
+    HELADO("Helado", "🍦"),
+    GALLETA("Galleta", "🍪"),
+    FRESA("Fresas", "🍓"),
+    UVA("Uvas", "🍇"),
+    SANDIA("Sandía", "🍉"),
+    HAMBURGUESA("Hamburguesa", "🍔"),
+    PAN("Pan", "🍞"),
+    QUESO("Queso", "🧀")
 }
 
 class Juego(private val prefs: SharedPreferences?) {
@@ -226,6 +234,8 @@ class Juego(private val prefs: SharedPreferences?) {
     var monedas by mutableIntStateOf(0)
     // Caja sorpresa: aparece cada hora; este es el momento en que estará lista
     var proximaCaja by mutableLongStateOf(System.currentTimeMillis() + 3600_000L)
+    // Grieta del huevo: momento en que se abre (0 = no hay grieta activa)
+    var grietaHasta by mutableLongStateOf(0L)
     // Último bocado: se usa para animar al personaje comiendo
     var bocadoComida by mutableStateOf<Comida?>(null)
     var bocadoId by mutableIntStateOf(0)
@@ -255,6 +265,7 @@ class Juego(private val prefs: SharedPreferences?) {
             ultimo = obj.optLong("ultimo", ultimo)
             monedas = obj.optInt("monedas", 0)
             proximaCaja = obj.optLong("proximaCaja", System.currentTimeMillis() + 3600_000L)
+            grietaHasta = obj.optLong("grietaHasta", 0L)
             obj.optJSONObject("comidas")?.let { o ->
                 Comida.entries.forEach { c -> if (o.has(c.name)) inventario[c] = o.optInt(c.name, 0) }
             }
@@ -272,6 +283,7 @@ class Juego(private val prefs: SharedPreferences?) {
             .put("ultimo", ultimo)
             .put("monedas", monedas)
             .put("proximaCaja", proximaCaja)
+            .put("grietaHasta", grietaHasta)
             .put("comidas", JSONObject().also { j -> Comida.entries.forEach { c -> j.put(c.name, inventario[c] ?: 0) } })
         prefs?.edit()?.putString(CLAVE_GUARDADO, obj.toString())?.apply()
     }
@@ -477,9 +489,62 @@ class Juego(private val prefs: SharedPreferences?) {
 
     fun cajaLista(): Boolean = System.currentTimeMillis() >= proximaCaja
 
+    // La grieta se abre 5 minutos después de aparecer
+    fun empezarGrieta() {
+        if (grietaHasta == 0L) {
+            grietaHasta = System.currentTimeMillis() + 5 * 60_000L
+            guardar()
+        }
+    }
+
+    // Compra del supermercado: cobra el total y guarda la comida
+    fun pagar(carrito: Map<Comida, Int>): Boolean {
+        val total = carrito.entries.sumOf { it.key.precio * it.value }
+        if (total <= 0) return false
+        if (monedas < total) {
+            avisar("No tienes monedas suficientes.")
+            return false
+        }
+        monedas -= total
+        carrito.forEach { (c, n) -> inventario[c] = (inventario[c] ?: 0) + n }
+        guardar()
+        avisar("¡Gracias por tu compra!")
+        return true
+    }
+
+    // Poción de 500 monedas: el huevo activo se la come y eclosiona
+    fun comprarPocion(): Boolean {
+        val p = actual ?: return false
+        if (p.eclosionado) {
+            avisar("La poción solo sirve para un huevo.")
+            return false
+        }
+        if (monedas < 500) {
+            avisar("Te faltan monedas para la poción (500).")
+            return false
+        }
+        monedas -= 500
+        p.huevoMin = META_HUEVO
+        p.eclosionado = true
+        avisar("¡${p.nombre} ha eclosionado! 🐣")
+        guardar()
+        return true
+    }
+
+    // Cura al personaje (o al huevo) activo
+    fun curar(): Boolean {
+        val p = actual ?: return false
+        if (p.muerto) return false
+        p.salud = 100.0
+        avisar("${p.nombre} está curado 💚")
+        guardar()
+        return true
+    }
+
     // Tras abrir la caja, la siguiente aparece dentro de una hora
     fun gastarCaja() {
         proximaCaja = System.currentTimeMillis() + 3600_000L
+        grietaHasta = 0L
         guardar()
     }
 
