@@ -1,5 +1,13 @@
 package com.inhartxu.cuidapersonajes
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.pow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -30,22 +38,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
 
-// Animación de entrada: un Tamagotchi se acerca hasta que su pantalla ocupa toda la app
-// y entonces aparece la pantalla de juego.
+// Animación de entrada: dos bastones de caramelo de Navidad forman un corazón,
+// después el corazón se desvanece y la pantalla del juego se acerca hasta ocupar la app.
 @Composable
 fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
     val progreso = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        progreso.animateTo(1f, tween(2400, easing = FastOutSlowInEasing))
+        progreso.animateTo(1f, tween(3200, easing = LinearEasing))
         alTerminar()
     }
-
-    // La pantalla del Tamagotchi es el 30% del tamaño de la app; al acercarse vuelve al 100%
-    val k = 0.3f
     val p = progreso.value
-    val zoom = 1f + (1f / k - 1f) * p
-    // El aparato se va desvaneciendo al final del acercamiento
-    val cuerpo = (1f - (p - 0.6f) / 0.4f).coerceIn(0f, 1f)
+    val k = 0.3f
+    // Fase 1 (0 – 35 %): los caramelos entran y se colocan en forma de corazón
+    val entrada = FastOutSlowInEasing.transform((p / 0.35f).coerceIn(0f, 1f))
+    // Fase 2 (55 – 70 %): el corazón se desvanece
+    val desvanece = ((p - 0.55f) / 0.15f).coerceIn(0f, 1f)
+    // Fase 3 (60 – 100 %): la pantalla del juego se acerca hasta ocupar la app
+    val acerca = FastOutSlowInEasing.transform(((p - 0.6f) / 0.4f).coerceIn(0f, 1f))
+    val zoom = 1f + (1f / k - 1f) * acerca
+    val aparecePantalla = ((p - 0.6f) / 0.1f).coerceIn(0f, 1f)
 
     BoxWithConstraints(
         Modifier
@@ -57,141 +68,75 @@ fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
         val altoApp = maxHeight
         val sw = anchoApp * k
         val sh = altoApp * k
-        // Márgenes del aparato: arriba pulsadores, abajo d-pad y botones
-        val margenLado = 34.dp
-        val margenArriba = 120.dp
-        val margenAbajo = 110.dp
-        val anchoAparato = sw + margenLado * 2
-        val altoAparato = sh + margenArriba + margenAbajo
+
+        CorazonCaramelo(
+            entrada = entrada,
+            modifier = Modifier
+                .size(200.dp)
+                .graphicsLayer { alpha = 1f - desvanece }
+        )
 
         Box(
             Modifier
-                .fillMaxSize()
+                .size(sw, sh)
                 .graphicsLayer {
                     scaleX = zoom
                     scaleY = zoom
-                },
-            contentAlignment = Alignment.Center
+                    alpha = aparecePantalla
+                }
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xFF1B1F23))
+                .clipToBounds()
         ) {
-            // Cuerpo tipo Game Boy (en vertical), como en la foto
             Box(
                 Modifier
-                    .size(anchoAparato, altoAparato)
-                    .graphicsLayer { alpha = cuerpo }
+                    .requiredSize(anchoApp, altoApp)
+                    .graphicsLayer {
+                        scaleX = k
+                        scaleY = k
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    }
             ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val a = margenArriba.toPx()
-                    val s = sh.toPx()
-                    val b = margenAbajo.toPx()
-                    val corner = 36.dp.toPx()
-                    // Carcasa morada
-                    drawRoundRect(
-                        color = Color(0xFFC8A2E8),
-                        cornerRadius = CornerRadius(corner, corner)
-                    )
-                    drawRoundRect(
-                        color = Color(0xFF9A7AC4),
-                        cornerRadius = CornerRadius(corner, corner),
-                        style = Stroke(width = 3.dp.toPx())
-                    )
-                    // Marco de la pantalla
-                    drawRoundRect(
-                        color = Color(0xFF3F4A46),
-                        topLeft = Offset(margenLado.toPx() - 6.dp.toPx(), a - 6.dp.toPx()),
-                        size = androidx.compose.ui.geometry.Size(sw.toPx() + 12.dp.toPx(), s + 12.dp.toPx()),
-                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
-                    )
-                    val blanco = Color(0xFFEDE3F8)
-                    // Pulsadores superiores (S/P, MUSIC y RESET ON/OFF)
-                    listOf(20.dp.toPx(), 54.dp.toPx(), w - 74.dp.toPx(), w - 44.dp.toPx()).forEach { x ->
-                        drawRoundRect(
-                            color = blanco,
-                            topLeft = Offset(x, 16.dp.toPx()),
-                            size = androidx.compose.ui.geometry.Size(26.dp.toPx(), 9.dp.toPx()),
-                            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
-                        )
-                    }
-                    // Cruceta (d-pad)
-                    val cxD = w * 0.27f
-                    val cyD = a + s + b * 0.45f
-                    drawRoundRect(
-                        color = blanco,
-                        topLeft = Offset(cxD - 17.dp.toPx(), cyD - 6.dp.toPx()),
-                        size = androidx.compose.ui.geometry.Size(34.dp.toPx(), 12.dp.toPx()),
-                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                    )
-                    drawRoundRect(
-                        color = blanco,
-                        topLeft = Offset(cxD - 6.dp.toPx(), cyD - 17.dp.toPx()),
-                        size = androidx.compose.ui.geometry.Size(12.dp.toPx(), 34.dp.toPx()),
-                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                    )
-                    // Botones A/B (2 x 2)
-                    val cxB = w * 0.73f
-                    listOf(-14.dp, 14.dp).forEach { dx ->
-                        listOf(-12.dp, 12.dp).forEach { dy ->
-                            drawCircle(
-                                color = blanco,
-                                radius = 9.dp.toPx(),
-                                center = Offset(cxB + dx.toPx(), cyD + dy.toPx())
-                            )
-                        }
-                    }
-                }
-                Text(
-                    "S/P",
-                    fontSize = 5.sp,
-                    color = Color(0xFF7A5CA0),
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = 22.dp, y = 27.dp)
-                )
-                Text(
-                    "MUSIC",
-                    fontSize = 5.sp,
-                    color = Color(0xFF7A5CA0),
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = 52.dp, y = 27.dp)
-                )
-                Text(
-                    "RESET ON/OFF",
-                    fontSize = 5.sp,
-                    color = Color(0xFF7A5CA0),
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-30).dp, y = 27.dp)
-                )
-                Text(
-                    "ROTATE",
-                    fontSize = 5.sp,
-                    color = Color(0xFF7A5CA0),
-                    modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-30).dp, y = (-16).dp)
-                )
-                Text(
-                    "MINI GAME",
-                    fontSize = 8.sp,
-                    color = Color(0xFF7A5CA0),
-                    modifier = Modifier.align(Alignment.BottomStart).offset(x = 30.dp, y = (-10).dp)
-                )
+                VistaPrevia(juego)
             }
+        }
+    }
+}
 
-            // Pantalla: muestra el juego (la mascota que se está cuidando), reducido y recortado
-            Box(
-                Modifier
-                    .size(sw, sh)
-                    .offset(y = (margenArriba - margenAbajo) / 2)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xFF1B1F23))
-                    .clipToBounds()
-            ) {
-                Box(
-                    Modifier
-                        .requiredSize(anchoApp, altoApp)
-                        .graphicsLayer {
-                            scaleX = k
-                            scaleY = k
-                            transformOrigin = TransformOrigin(0f, 0f)
-                        }
-                ) {
-                    VistaPrevia(juego)
-                }
+// Dos bastones de caramelo (rojo y blanco) que forman un corazón.
+// Cada bastón es media curva de corazón: recto desde la punta, con el gancho arriba.
+@Composable
+private fun CorazonCaramelo(entrada: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        val escala = size.minDimension / 40f
+        val centro = Offset(size.width / 2f, size.height / 2f)
+        val grosor = 14.dp.toPx()
+        val raya = 12.dp.toPx()
+
+        fun camino(inicio: Double, fin: Double, lado: Float): Path {
+            // Al principio vienen de fuera girados; al final quedan en su sitio
+            val giro = -lado * (1f - entrada) * 1.3f
+            val despX = lado * (1f - entrada) * size.width * 0.6f
+            val c = cos(giro.toDouble()).toFloat()
+            val s = sin(giro.toDouble()).toFloat()
+            val path = Path()
+            for (i in 0..120) {
+                val t = inicio + (fin - inicio) * i / 120.0
+                val x = (16.0 * sin(t).pow(3)).toFloat()
+                val y = (-(13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t))).toFloat() - 2f
+                val xr = x * c - y * s + despX / escala
+                val yr = x * s + y * c
+                val px = centro.x + xr * escala
+                val py = centro.y + yr * escala
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
             }
+            return path
+        }
+
+        val rayas = PathEffect.dashPathEffect(floatArrayOf(raya, raya), 0f)
+        listOf(camino(PI, 0.0, 1f), camino(PI, 2 * PI, -1f)).forEach { ruta ->
+            drawPath(ruta, Color.White, style = Stroke(width = grosor, cap = StrokeCap.Round))
+            drawPath(ruta, Color(0xFFE53935), style = Stroke(width = grosor, cap = StrokeCap.Butt, pathEffect = rayas))
         }
     }
 }

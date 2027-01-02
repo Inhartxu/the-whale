@@ -1,5 +1,12 @@
 package com.inhartxu.cuidapersonajes
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.mutableIntStateOf
 import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -407,40 +414,51 @@ fun BotonHabitacion(habitacion: Habitacion, valor: Double, seleccionada: Boolean
 
 @Composable
 fun AdopcionDialogo(juego: Juego, onCerrar: () -> Unit) {
-    var elegida by remember { mutableStateOf(Especie.POLLITO) }
+    var indice by remember { mutableIntStateOf(0) }
     var nombre by remember { mutableStateOf("") }
+    val lista = Especie.entries
+    val elegida = lista[indice]
 
     AlertDialog(
         onDismissRequest = onCerrar,
         title = { Text("Adopta un personaje") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Especie.entries.chunked(3).forEach { fila ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            fila.forEach { especie ->
-                                val marco = if (especie == elegida) MaterialTheme.colorScheme.primary else Color.Transparent
-                                Column(
-                                    Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .border(2.dp, marco, RoundedCornerShape(12.dp))
-                                        .clickable { elegida = especie }
-                                        .padding(6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Criatura(especie, 1, Animo.NORMAL, Modifier.size(80.dp))
-                                    Text(especie.nombre, style = MaterialTheme.typography.labelMedium)
-                                }
+                    // Izquierda: retrocede en el orden de la lista
+                    TextButton(onClick = { indice = (indice - 1 + lista.size) % lista.size }) {
+                        Text("◀", fontSize = 28.sp)
+                    }
+                    AnimatedContent(
+                        targetState = indice,
+                        modifier = Modifier.weight(1f),
+                        transitionSpec = {
+                            if (targetState > initialState) {
+                                (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it } + fadeOut())
+                            } else {
+                                (slideInHorizontally { -it } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
                             }
+                        },
+                        label = "carrusel"
+                    ) { i ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Criatura(lista[i], 1, Animo.NORMAL, Modifier.size(140.dp))
+                            Text(lista[i].nombre, style = MaterialTheme.typography.titleMedium)
                         }
                     }
+                    // Derecha: avanza en el orden de la lista
+                    TextButton(onClick = { indice = (indice + 1) % lista.size }) {
+                        Text("▶", fontSize = 28.sp)
+                    }
                 }
+                Text("${indice + 1} / ${lista.size}", style = MaterialTheme.typography.labelMedium)
                 OutlinedTextField(
                     value = nombre,
                     onValueChange = { if (it.length <= 12) nombre = it },
