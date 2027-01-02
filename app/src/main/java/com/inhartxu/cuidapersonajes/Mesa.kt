@@ -1,6 +1,7 @@
 package com.inhartxu.cuidapersonajes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,7 @@ private fun TarjetaComida(
             .onGloballyPositioned { base = it.boundsInWindow() }
             .zIndex(if (arrastrando) 1f else 0f)
             .offset { IntOffset(arrastre.x.roundToInt(), arrastre.y.roundToInt()) }
+            .clickable(enabled = hayComida) { alSoltar() }
             .pointerInput(comida, hayComida) {
                 if (!hayComida) return@pointerInput
                 detectDragGesturesAfterLongPress(
