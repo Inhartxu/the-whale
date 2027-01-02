@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,8 @@ const val META_HUEVO = 1440.0
 const val JOVEN_MIN = 2880.0
 const val ADULTO_MIN = 5760.0
 const val MAX_PERSONAJES = 12
+// Toques con el kit médico para empezar a revivir a un personaje
+const val TOQUES_KIT = 10
 private const val CLAVE_GUARDADO = "estado"
 
 private fun cl(v: Double) = v.coerceIn(0.0, 100.0)
@@ -81,7 +84,9 @@ class Pet(
     muerto: Boolean = false,
     habitacion: Habitacion = Habitacion.SALON,
     huevoMin: Double = 0.0,
-    eclosionado: Boolean = false
+    eclosionado: Boolean = false,
+    revivirA: Long = 0L,
+    toquesKit: Int = 0
 ) {
     var nombre by mutableStateOf(nombre)
     var edadMin by mutableDoubleStateOf(edad)
@@ -95,6 +100,9 @@ class Pet(
     var habitacion by mutableStateOf(habitacion)
     var huevoMin by mutableDoubleStateOf(huevoMin)
     var eclosionado by mutableStateOf(eclosionado)
+    // Kit médico: toques acumulados y momento (ms) en que revive; 0 = no está revivindo
+    var revivirA by mutableLongStateOf(revivirA)
+    var toquesKit by mutableIntStateOf(toquesKit)
 
     fun etapa(): Int = when {
         !eclosionado -> 0
@@ -175,6 +183,8 @@ class Pet(
         .put("habitacion", habitacion.name)
         .put("huevoMin", huevoMin)
         .put("eclosionado", eclosionado)
+        .put("revivirA", revivirA)
+        .put("toquesKit", toquesKit)
 
     companion object {
         fun fromJson(o: JSONObject) = Pet(
@@ -191,7 +201,9 @@ class Pet(
             muerto = o.getBoolean("muerto"),
             habitacion = Habitacion.valueOf(o.optString("habitacion", Habitacion.SALON.name)),
             huevoMin = o.optDouble("huevoMin", META_HUEVO),
-            eclosionado = o.optBoolean("eclosionado", true)
+            eclosionado = o.optBoolean("eclosionado", true),
+            revivirA = o.optLong("revivirA", 0L),
+            toquesKit = o.optInt("toquesKit", 0)
         )
     }
 }
@@ -268,6 +280,7 @@ class Juego(private val prefs: SharedPreferences?) {
             p.avanzar(min)
             if (estabaHuevo && p.eclosionado) avisar("¡${p.nombre} ha eclosionado! 🐣")
         }
+        pets.forEach { p -> if (p.muerto && p.revivirA > 0 && ahora >= p.revivirA) revivir(p) }
         contador++
         if (contador % 10 == 0) guardar()
     }
@@ -280,7 +293,9 @@ class Juego(private val prefs: SharedPreferences?) {
     fun textoEstado(p: Pet): String {
         if (System.currentTimeMillis() < avisoHasta && aviso.isNotEmpty()) return aviso
         return when {
-            p.muerto -> "${p.nombre} se ha ido. Puedes quitarlo y adoptar otro."
+            p.muerto && p.revivirA > 0 -> "${p.nombre} revive en ${textoEspera(p.revivirA)}."
+            p.muerto && p.habitacion == Habitacion.BANO -> "Usa el kit médico: toca (${p.toquesKit}/$TOQUES_KIT)."
+            p.muerto -> "${p.nombre} se ha ido. Llévalo al baño con el kit médico."
             !p.eclosionado -> "${p.nombre} está dentro del huevo. Cuídalo para que eclosione."
             p.dormido -> "Zzz..."
             p.salud < 40 -> "${p.nombre} está malito. Dale medicina."
@@ -295,9 +310,42 @@ class Juego(private val prefs: SharedPreferences?) {
         }
     }
 
-    private fun accion(fn: (Pet) -> Unit) {
+    // Kit médico en el baño: cada toque cuenta; al llegar a TOQUES_KIT empieza la cuenta de 15 horas
+    fun tocarKit() = accion(permiteMuerto = true) { p ->
+        when {
+            !p.muerto -> avisar("${p.nombre} no necesita el kit.")
+            p.habitacion != Habitacion.BANO -> avisar("Llévalo al baño para usar el kit médico.")
+            p.revivirA > 0 -> avisar("El kit ya está puesto. Espera a que revive.")
+            else -> {
+                p.toquesKit++
+                if (p.toquesKit >= TOQUES_KIT) {
+                    p.revivirA = System.currentTimeMillis() + 15L * 3600_000L
+                    avisar("🧰 Kit médico puesto. Revivirá en 15 horas.")
+                }
+            }
+        }
+    }
+
+    private fun revivir(p: Pet) {
+        p.muerto = false
+        p.revivirA = 0L
+        p.toquesKit = 0
+        p.salud = 40.0
+        p.saciedad = 50.0
+        p.felicidad = 50.0
+        p.energia = 60.0
+        p.limpieza = 60.0
+        avisar("¡${p.nombre} ha revivido! 💚")
+    }
+
+    private fun textoEspera(hasta: Long): String {
+        val min = ((hasta - System.currentTimeMillis()) / 60000L).coerceAtLeast(0L)
+        return "${min / 60} h ${min % 60} min"
+    }
+
+    private fun accion(permiteMuerto: Boolean = false, fn: (Pet) -> Unit) {
         val p = actual ?: return
-        if (p.muerto) return
+        if (p.muerto && !permiteMuerto) return
         fn(p)
         guardar()
     }
@@ -309,7 +357,7 @@ class Juego(private val prefs: SharedPreferences?) {
         return false
     }
 
-    fun irA(h: Habitacion) = accion { p ->
+    fun irA(h: Habitacion) = accion(permiteMuerto = true) { p ->
         when {
             p.dormido -> avisar("Está durmiendo. Despiértalo primero.")
             p.habitacion == h -> avisar("Ya está en ${h.destino}.")

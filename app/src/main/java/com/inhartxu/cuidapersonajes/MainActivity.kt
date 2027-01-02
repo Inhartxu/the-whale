@@ -1,5 +1,10 @@
 package com.inhartxu.cuidapersonajes
 
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +31,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -147,6 +153,11 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     var verNevera by remember { mutableStateOf(false) }
     // Zona de pantalla donde está el personaje (para soltar comida encima)
     var areaPersonaje by remember { mutableStateOf<Rect?>(null) }
+    // Caricias en el salón: corazones que suben y subida de felicidad
+    val corazones = remember { mutableStateListOf<Corazon>() }
+    var ultimoMimo by remember { mutableLongStateOf(0L) }
+    var contadorCorazones by remember { mutableIntStateOf(0) }
+    val areaActual by rememberUpdatedState(areaPersonaje)
     val p = juego.actual
     val contexto = LocalContext.current
     val actividad = contexto as? Activity
@@ -195,17 +206,60 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
             val dy = if (animo == Animo.FELIZ) -14f * vaiven else 0f
             val dx = if (animo == Animo.TRISTE || animo == Animo.ENFERMO) (vaiven - 0.5f) * 8f else 0f
             val tumbado = p.dormido && p.habitacion == Habitacion.DORMITORIO
-            Criatura(
-                especie = p.especie,
-                etapa = p.etapa(),
-                animo = animo,
-                modifier = Modifier
-                    .align(if (tumbado) BiasAlignment(0.6f, 0.32f) else Alignment.Center)
-                    .size(if (tumbado) 130.dp else 220.dp)
-                    .offset(x = dx.dp, y = dy.dp)
-                    .graphicsLayer { rotationZ = if (tumbado) 90f else 0f }
-                    .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
-            )
+            if (tumbado) {
+                // Durmiendo en la cama: se coloca sobre el colchón azul de la imagen del dormitorio.
+                // La imagen ocupa un cuadrado del lado menor de la pantalla, centrado.
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val lado = if (maxWidth < maxHeight) maxWidth else maxHeight
+                    val origenX = (maxWidth - lado) / 2
+                    val origenY = (maxHeight - lado) / 2
+                    val tam = 96.dp
+                    Criatura(
+                        especie = p.especie,
+                        etapa = p.etapa(),
+                        animo = animo,
+                        modifier = Modifier
+                            .offset(x = origenX + lado * 0.774f - tam / 2, y = origenY + lado * 0.83f - tam / 2)
+                            .size(tam)
+                            .graphicsLayer { rotationZ = 90f }
+                            .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
+                    )
+                }
+            } else {
+                Criatura(
+                    especie = p.especie,
+                    etapa = p.etapa(),
+                    animo = animo,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(220.dp)
+                        .offset(x = dx.dp, y = dy.dp)
+                        .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
+                        .then(
+                            if (p.habitacion == Habitacion.SALON) {
+                                Modifier.pointerInput(Unit) {
+                                    detectDragGestures { change, _ ->
+                                        change.consume()
+                                        val ahora = System.currentTimeMillis()
+                                        if (ahora - ultimoMimo > 220) {
+                                            ultimoMimo = ahora
+                                            juego.mimar()
+                                            val area = areaActual
+                                            val x = (area?.left ?: 0f) + change.position.x
+                                            val y = (area?.top ?: 0f) + change.position.y
+                                            contadorCorazones++
+                                            corazones.add(Corazon(contadorCorazones, x, y))
+                                        }
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
+                )
+            }
+            // Corazones de las caricias
+            CapaCorazones(corazones)
             // Nevera: solo en la cocina
             if (p.habitacion == Habitacion.COCINA) {
                 Column(
@@ -314,7 +368,7 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
             val vivo = !p.muerto
             val principal: Pair<String, () -> Unit> = when (p.habitacion) {
                 Habitacion.COCINA -> "🍎 Comer" to { juego.comer() }
-                Habitacion.BANO -> "🚿 Ducha" to { juego.limpiar() }
+                Habitacion.BANO -> (if (p.muerto) "🧰 Kit médico ${p.toquesKit}/$TOQUES_KIT" else "🚿 Ducha") to { if (p.muerto) juego.tocarKit() else juego.limpiar() }
                 Habitacion.DORMITORIO -> (if (p.dormido) "☀️ Despertar" else "😴 Dormir") to { juego.dormirODespertar() }
                 Habitacion.PARQUE -> "🎾 Jugar" to { juego.jugar() }
                 Habitacion.SALON -> "🛋️ Mimar" to { juego.mimar() }
@@ -331,14 +385,14 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                     MesaComida(juego, areaPersonaje)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = principal.second, enabled = vivo, modifier = Modifier.weight(1f)) {
-                        Text(principal.first)
+                    // En la cocina se come desde la mesa, así que no hay botón principal
+                    if (p.habitacion != Habitacion.COCINA && p.habitacion != Habitacion.SALON) {
+                        Button(onClick = principal.second, enabled = vivo || (p.muerto && p.habitacion == Habitacion.BANO && p.revivirA == 0L), modifier = Modifier.weight(1f)) {
+                            Text(principal.first)
+                        }
                     }
                     Button(onClick = { juego.medicina() }, enabled = vivo, modifier = Modifier.weight(1f)) {
                         Text("💊 Medicina")
-                    }
-                    Button(onClick = { juego.mimar() }, enabled = vivo, modifier = Modifier.weight(1f)) {
-                        Text("💗 Mimar")
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
