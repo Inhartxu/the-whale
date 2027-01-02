@@ -84,8 +84,6 @@ fun Bienvenida(juego: Juego, alTerminar: () -> Unit) {
                     scaleY = zoom
                     alpha = aparecePantalla
                 }
-                .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xFF1B1F23))
                 .clipToBounds()
         ) {
             Box(

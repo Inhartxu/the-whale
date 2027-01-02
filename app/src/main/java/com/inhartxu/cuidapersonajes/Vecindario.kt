@@ -6,6 +6,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,73 +61,80 @@ fun Vecindario(juego: Juego, onVolver: () -> Unit) {
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFFBDE7FF), Color(0xFFEFFAFF))))
     ) {
-        // Hierba: aquí se apoyan las casas
-        Box(
+        // Casas apoyadas justo en la línea de la hierba (la base se funde con el pasto)
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Suelo y pasto: cuadrado en la parte de abajo. La línea de tierra está al 56 % de su altura
+            val lado = minOf(maxWidth, maxHeight)
+            Image(
+                painter = painterResource(R.drawable.suelo_pasto),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .size(lado),
+                contentScale = ContentScale.FillBounds
+            )
+            AnimatedContent(
+                targetState = pagina,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(bottom = lado * 0.56f - 32.dp)
+                    .clipToBounds(),
+                transitionSpec = {
+                    if (targetState > initialState) {
+                        (slideInHorizontally { it } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -it } + fadeOut())
+                    } else {
+                        (slideInHorizontally { -it } + fadeIn()) togetherWith
+                            (slideOutHorizontally { it } + fadeOut())
+                    }
+                },
+                label = "paginas"
+            ) { pag ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    repeat(CASAS_POR_PAGINA) { j ->
+                        val i = pag * CASAS_POR_PAGINA + j
+                        val pet = juego.pets.getOrNull(i)
+                        Casa(
+                            pet = pet,
+                            indice = i,
+                            onClick = {
+                                if (pet != null) {
+                                    juego.activo = i
+                                    onVolver()
+                                } else {
+                                    adoptando = i
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Flechas de página sobre la hierba
+        Row(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(0.5f)
-                .background(Color(0xFF8BD17C)),
-            contentAlignment = Alignment.BottomCenter
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 36.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(
-                    onClick = { pagina = (pagina - 1).coerceAtLeast(0) },
-                    enabled = pagina > 0,
-                    modifier = Modifier.width(44.dp)
-                ) { Text("◀", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
-
-                AnimatedContent(
-                    targetState = pagina,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clipToBounds(),
-                    transitionSpec = {
-                        if (targetState > initialState) {
-                            (slideInHorizontally { it } + fadeIn()) togetherWith
-                                (slideOutHorizontally { -it } + fadeOut())
-                        } else {
-                            (slideInHorizontally { -it } + fadeIn()) togetherWith
-                                (slideOutHorizontally { it } + fadeOut())
-                        }
-                    },
-                    label = "paginas"
-                ) { pag ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        repeat(CASAS_POR_PAGINA) { j ->
-                            val i = pag * CASAS_POR_PAGINA + j
-                            val pet = juego.pets.getOrNull(i)
-                            Casa(
-                                pet = pet,
-                                indice = i,
-                                onClick = {
-                                    if (pet != null) {
-                                        juego.activo = i
-                                        onVolver()
-                                    } else {
-                                        adoptando = i
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-
-                TextButton(
-                    onClick = { pagina = (pagina + 1).coerceAtMost(paginas - 1) },
-                    enabled = pagina < paginas - 1,
-                    modifier = Modifier.width(44.dp)
-                ) { Text("▶", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
-            }
+            TextButton(
+                onClick = { pagina = (pagina - 1).coerceAtLeast(0) },
+                enabled = pagina > 0,
+                modifier = Modifier.width(44.dp)
+            ) { Text("◀", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
+            Spacer(Modifier.weight(1f))
+            TextButton(
+                onClick = { pagina = (pagina + 1).coerceAtMost(paginas - 1) },
+                enabled = pagina < paginas - 1,
+                modifier = Modifier.width(44.dp)
+            ) { Text("▶", fontSize = 26.sp, color = Color(0xFF1B3A4B)) }
         }
 
         // Cabecera
@@ -154,53 +166,36 @@ fun Vecindario(juego: Juego, onVolver: () -> Unit) {
 
 @Composable
 private fun Casa(pet: Pet?, indice: Int, onClick: () -> Unit) {
-    val tejado = listOf(
-        Color(0xFFE57373), Color(0xFF64B5F6), Color(0xFFFFB74D),
-        Color(0xFF81C784), Color(0xFFBA68C8), Color(0xFF4DB6AC)
-    )[indice % 6]
+    val casas = listOf(
+        R.drawable.casa_1, R.drawable.casa_2, R.drawable.casa_3, R.drawable.casa_4,
+        R.drawable.casa_5, R.drawable.casa_6, R.drawable.casa_7, R.drawable.casa_8
+    )
 
     Column(
         Modifier
-            .width(88.dp)
+            .width(120.dp)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Tejado
-        Canvas(Modifier.width(88.dp).height(44.dp)) {
-            val techo = Path().apply {
-                moveTo(0f, size.height)
-                lineTo(size.width / 2f, 0f)
-                lineTo(size.width, size.height)
-                close()
-            }
-            drawPath(path = techo, color = tejado)
-        }
-        // Fachada con la puerta
-        Box(
-            Modifier
-                .width(88.dp)
-                .height(100.dp)
-                .background(
-                    Color(0xFFFFF3E0),
-                    RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
-                ),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Box(
-                Modifier
-                    .size(width = 40.dp, height = 60.dp)
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .background(if (pet != null) Color(0xFF6D4C41) else Color(0xFF3E2723)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (pet != null) {
-                    Criatura(
-                        especie = pet.especie,
-                        etapa = pet.etapa(),
-                        animo = pet.animo(),
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
+        Box(Modifier.size(120.dp), contentAlignment = Alignment.BottomCenter) {
+            Image(
+                painter = painterResource(casas[indice % casas.size]),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (pet != null) 1f else 0.55f),
+                contentScale = ContentScale.Fit
+            )
+            if (pet != null) {
+                // El personaje se asoma delante de la casa
+                Criatura(
+                    especie = pet.especie,
+                    etapa = pet.etapa(),
+                    animo = pet.animo(),
+                    modifier = Modifier
+                        .padding(bottom = 4.dp)
+                        .size(38.dp)
+                )
             }
         }
         Text(

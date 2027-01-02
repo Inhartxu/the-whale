@@ -28,6 +28,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -245,36 +247,14 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                     val lado = if (maxWidth < maxHeight) maxWidth else maxHeight
                     val origenX = (maxWidth - lado) / 2
                     val origenY = (maxHeight - lado) / 2
-                    val tam = 96.dp
-                    val zzz by rememberInfiniteTransition(label = "zzz").animateFloat(
-                        initialValue = 0f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(tween(2000, easing = LinearEasing)),
-                        label = "zzz"
-                    )
-                    // Letras "z" que suben desde la cabeza del personaje dormido
-                    listOf(0f, 1f / 3f, 2f / 3f).forEachIndexed { i, desfase ->
-                        val fase = (zzz + desfase) % 1f
-                        Text(
-                            "z",
-                            fontSize = (16 + i * 6).sp,
-                            color = Color(0xFF5B8DB8),
-                            modifier = Modifier
-                                .offset(
-                                    x = origenX + lado * 0.774f + (fase * 24).dp,
-                                    y = origenY + lado * 0.83f - 70.dp - (fase * 50).dp
-                                )
-                                .graphicsLayer { alpha = 1f - fase }
-                        )
-                    }
-                    Criatura(
-                        especie = p.especie,
-                        etapa = p.etapa(),
-                        animo = animo,
+                    // Dibujo del gato durmiendo (con sus zzz) centrado sobre la cama
+                    val tam = 170.dp
+                    Image(
+                        painter = painterResource(R.drawable.gato_durmiendo),
+                        contentDescription = "${p.nombre} durmiendo",
                         modifier = Modifier
                             .offset(x = origenX + lado * 0.774f - tam / 2, y = origenY + lado * 0.83f - tam / 2)
                             .size(tam)
-                            .graphicsLayer { rotationZ = 90f }
                             .onGloballyPositioned { areaPersonaje = it.boundsInWindow() }
                     )
                 }
