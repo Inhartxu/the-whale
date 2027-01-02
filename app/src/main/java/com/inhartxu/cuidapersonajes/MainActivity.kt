@@ -59,6 +59,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -151,6 +152,10 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
     var buscarActualizaciones by remember { mutableStateOf(false) }
     var verInfo by remember { mutableStateOf(true) }
     var verNevera by remember { mutableStateOf(false) }
+    // Ducha en pantalla completa (15 segundos)
+    var duchando by remember { mutableStateOf(false) }
+    // Caja sorpresa: especie que sale al abrirla
+    var abriendo by remember { mutableStateOf<Especie?>(null) }
     // Zona de pantalla donde está el personaje (para soltar comida encima)
     var areaPersonaje by remember { mutableStateOf<Rect?>(null) }
     // Caricias en el salón: corazones que suben y subida de felicidad
@@ -368,7 +373,7 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
             val vivo = !p.muerto
             val principal: Pair<String, () -> Unit> = when (p.habitacion) {
                 Habitacion.COCINA -> "🍎 Comer" to { juego.comer() }
-                Habitacion.BANO -> (if (p.muerto) "🧰 Kit médico ${p.toquesKit}/$TOQUES_KIT" else "🚿 Ducha") to { if (p.muerto) juego.tocarKit() else juego.limpiar() }
+                Habitacion.BANO -> (if (p.muerto) "🧰 Kit médico ${p.toquesKit}/$TOQUES_KIT" else "🚿 Ducha") to { if (p.muerto) juego.tocarKit() else { duchando = true } }
                 Habitacion.DORMITORIO -> (if (p.dormido) "☀️ Despertar" else "😴 Dormir") to { juego.dormirODespertar() }
                 Habitacion.PARQUE -> "🎾 Jugar" to { juego.jugar() }
                 Habitacion.SALON -> "🛋️ Mimar" to { juego.mimar() }
@@ -405,6 +410,38 @@ fun Pantalla(juego: Juego, onCasas: () -> Unit) {
                         )
                     }
                 }
+            }
+        }
+        // Bocado: la comida va de la mano a la boca del personaje
+        val bocado = juego.bocadoComida
+        val areaBocado = areaPersonaje
+        if (bocado != null && areaBocado != null) {
+            key(juego.bocadoId) {
+                BocadoAnimado(bocado, areaBocado)
+            }
+        }
+        // Caja sorpresa: cada hora aparece un regalo a la izquierda
+        if (p != null && juego.cajaLista() && abriendo == null && juego.pets.size < MAX_PERSONAJES) {
+            Button(
+                onClick = { abriendo = Especie.entries.random() },
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 12.dp)
+            ) { Text("🎁", fontSize = 22.sp) }
+        }
+        // Apertura de la caja: el personaje sale girando y se adopta
+        abriendo?.let { esp ->
+            AperturaCaja(esp) {
+                juego.adoptar(esp, esp.nombre)
+                juego.gastarCaja()
+                abriendo = null
+            }
+        }
+        // Ducha: pantalla completa por encima de todo
+        if (duchando && p != null) {
+            DuchaPantalla {
+                juego.limpiar()
+                duchando = false
             }
         }
     }

@@ -224,6 +224,11 @@ class Juego(private val prefs: SharedPreferences?) {
     var activo by mutableIntStateOf(0)
     var aviso by mutableStateOf("")
     var monedas by mutableIntStateOf(0)
+    // Caja sorpresa: aparece cada hora; este es el momento en que estará lista
+    var proximaCaja by mutableLongStateOf(System.currentTimeMillis() + 3600_000L)
+    // Último bocado: se usa para animar al personaje comiendo
+    var bocadoComida by mutableStateOf<Comida?>(null)
+    var bocadoId by mutableIntStateOf(0)
     // Comida guardada por tipo; cada tipo empieza con una unidad
     val inventario = mutableStateMapOf<Comida, Int>()
     val alimentos: Int get() = inventario.values.sum()
@@ -249,6 +254,7 @@ class Juego(private val prefs: SharedPreferences?) {
             activo = obj.optInt("activo", 0).coerceIn(0, max(0, pets.lastIndex))
             ultimo = obj.optLong("ultimo", ultimo)
             monedas = obj.optInt("monedas", 0)
+            proximaCaja = obj.optLong("proximaCaja", System.currentTimeMillis() + 3600_000L)
             obj.optJSONObject("comidas")?.let { o ->
                 Comida.entries.forEach { c -> if (o.has(c.name)) inventario[c] = o.optInt(c.name, 0) }
             }
@@ -265,6 +271,7 @@ class Juego(private val prefs: SharedPreferences?) {
             .put("activo", activo)
             .put("ultimo", ultimo)
             .put("monedas", monedas)
+            .put("proximaCaja", proximaCaja)
             .put("comidas", JSONObject().also { j -> Comida.entries.forEach { c -> j.put(c.name, inventario[c] ?: 0) } })
         prefs?.edit()?.putString(CLAVE_GUARDADO, obj.toString())?.apply()
     }
@@ -381,6 +388,8 @@ class Juego(private val prefs: SharedPreferences?) {
                     monedas += 1000
                     p.saciedad = cl(p.saciedad + 30)
                     p.limpieza = cl(p.limpieza - 5)
+                    bocadoComida = c
+                    bocadoId++
                     avisar("¡Qué rico! ${c.emoji} +1000 monedas")
                 }
             }
@@ -464,6 +473,14 @@ class Juego(private val prefs: SharedPreferences?) {
     fun mimar() = accion { p ->
         p.felicidad = cl(p.felicidad + 15)
         avisar(if (p.dormido) "Le acaricias sin despertarlo 💗" else "¡Le encanta! 💗")
+    }
+
+    fun cajaLista(): Boolean = System.currentTimeMillis() >= proximaCaja
+
+    // Tras abrir la caja, la siguiente aparece dentro de una hora
+    fun gastarCaja() {
+        proximaCaja = System.currentTimeMillis() + 3600_000L
+        guardar()
     }
 
     fun adoptar(especie: Especie, nombre: String) {
