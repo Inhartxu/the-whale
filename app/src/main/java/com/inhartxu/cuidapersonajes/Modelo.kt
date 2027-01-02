@@ -31,7 +31,18 @@ enum class Especie(val nombre: String) {
     DRAGON_VERDE("Dragón verde"),
     DRAGON_ROJO("Dragón rojo"),
     DRAGON_MORADO("Dragón morado"),
-    VACA_VERDE("Vaca verde")
+    VACA_VERDE("Vaca verde"),
+    MONSTRUO_AZUL("Monstruo azul"),
+    GATO_NARANJA("Gato naranja"),
+    OSO_NAVIDAD("Oso Papá Noel"),
+    CACTUS_LAZO("Cactus con lazo"),
+    POLLITO_AMARILLO("Pollito amarillo"),
+    PATO_GAFAS("Pato con gafas"),
+    ERIZO("Erizo"),
+    DINO_AZUL("Dinosaurio azul"),
+    TIBURON_NINO("Niño tiburón"),
+    UNICORNIO_PANDA("Unicornio panda"),
+    PANDA_TE("Panda con té")
 }
 
 enum class Animo { NORMAL, FELIZ, TRISTE, ENFERMO, DORMIDO, MUERTO }

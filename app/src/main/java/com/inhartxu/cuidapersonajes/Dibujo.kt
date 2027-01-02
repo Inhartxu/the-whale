@@ -70,6 +70,17 @@ private fun imagenDe(especie: Especie): Int = when (especie) {
     Especie.DRAGON_ROJO -> R.drawable.dragon_rojo
     Especie.DRAGON_MORADO -> R.drawable.dragon_morado
     Especie.VACA_VERDE -> R.drawable.vaca_verde
+    Especie.MONSTRUO_AZUL -> R.drawable.monstruo_azul
+    Especie.GATO_NARANJA -> R.drawable.gato_naranja
+    Especie.OSO_NAVIDAD -> R.drawable.oso_navidad
+    Especie.CACTUS_LAZO -> R.drawable.cactus_lazo
+    Especie.POLLITO_AMARILLO -> R.drawable.pollito_amarillo
+    Especie.PATO_GAFAS -> R.drawable.pato_gafas
+    Especie.ERIZO -> R.drawable.erizo
+    Especie.DINO_AZUL -> R.drawable.dino_azul
+    Especie.TIBURON_NINO -> R.drawable.tiburon_nino
+    Especie.UNICORNIO_PANDA -> R.drawable.unicornio_panda
+    Especie.PANDA_TE -> R.drawable.panda_te
 }
 
 // Colores del huevo: relleno claro y contorno
@@ -93,6 +104,17 @@ private fun colorHuevo(especie: Especie): Pair<Color, Color> = when (especie) {
     Especie.DRAGON_ROJO -> Color(0xFFFFCDD2) to Color(0xFFC62828)
     Especie.DRAGON_MORADO -> Color(0xFFE1BEE7) to Color(0xFF6A1B9A)
     Especie.VACA_VERDE -> Color(0xFFF1F8E9) to Color(0xFF689F38)
+    Especie.MONSTRUO_AZUL -> Color(0xFFBBDEFB) to Color(0xFF1565C0)
+    Especie.GATO_NARANJA -> Color(0xFFFFE0B2) to Color(0xFFEF6C00)
+    Especie.OSO_NAVIDAD -> Color(0xFFF5F5F5) to Color(0xFFC62828)
+    Especie.CACTUS_LAZO -> Color(0xFFC8E6C9) to Color(0xFF2E7D32)
+    Especie.POLLITO_AMARILLO -> Color(0xFFFFF9C4) to Color(0xFFF9A825)
+    Especie.PATO_GAFAS -> Color(0xFFFFF176) to Color(0xFFF57F17)
+    Especie.ERIZO -> Color(0xFFD7CCC8) to Color(0xFF5D4037)
+    Especie.DINO_AZUL -> Color(0xFFB0BEC5) to Color(0xFF37474F)
+    Especie.TIBURON_NINO -> Color(0xFFBBDEFB) to Color(0xFF0D47A1)
+    Especie.UNICORNIO_PANDA -> Color(0xFFE1BEE7) to Color(0xFF6A1B9A)
+    Especie.PANDA_TE -> Color(0xFFF5F5F5) to Color(0xFF212121)
 }
 
 // Dibujo en un lienzo de 200 x 200 unidades
